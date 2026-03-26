@@ -1,0 +1,2476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Redcanvas – Hardware Design Platform</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-c.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-cpp.min.js" defer></script>
+<style>
+:root {
+  --red:#e8253a; --pink:#f7748a;
+  --grad:linear-gradient(135deg,#e8253a 0%,#f7748a 100%);
+  --grad-soft:linear-gradient(135deg,rgba(232,37,58,.08) 0%,rgba(247,116,138,.08) 100%);
+  --white:#ffffff; --bg:#f9f9fb; --bg2:#f2f2f5; --bg3:#eaeaed;
+  --border:#e2e2e8; --border2:#d4d4dc;
+  --text:#1a1a2e; --text2:#4a4a6a; --text3:#8888aa;
+  --sidebar-w:300px; --rsidebar-w:340px;
+  --topbar-h:46px; --tabbar-h:36px;
+  --shadow:0 2px 12px rgba(0,0,0,.07); --shadow2:0 4px 24px rgba(0,0,0,.12);
+  --radius:8px; --radius2:6px;
+  --slide-speed:.28s; --slide-ease:cubic-bezier(.4,0,.2,1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'DM Sans',sans-serif;background:var(--white);color:var(--text);height:100vh;overflow:hidden;display:flex;flex-direction:column;font-size:13px}
+
+/* ── TOPBAR ── */
+#topbar{height:var(--topbar-h);background:var(--white);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 10px;gap:6px;flex-shrink:0;box-shadow:0 1px 4px rgba(0,0,0,.05);z-index:100}
+.logo{display:flex;align-items:center;gap:7px;text-decoration:none;flex-shrink:0}
+.logo-icon{width:28px;height:28px;background:var(--grad);border-radius:8px;display:flex;align-items:center;justify-content:center}
+.logo-icon svg{width:14px;height:14px;fill:white}
+.logo-text{font-weight:700;font-size:15px;letter-spacing:-.3px;background:var(--grad);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.sep{width:1px;height:22px;background:var(--border);margin:0 1px;flex-shrink:0}
+.ptb{height:28px;width:28px;border:1px solid var(--border);border-radius:var(--radius2);background:var(--white);color:var(--text2);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s;flex-shrink:0}
+.ptb:hover{background:var(--bg2);border-color:var(--border2);color:var(--text)}
+.ptb svg{width:13px;height:13px;pointer-events:none}
+.mode-toggle{display:flex;background:var(--bg2);border-radius:7px;padding:3px;gap:2px;flex-shrink:0}
+.mode-btn{padding:3px 11px;border-radius:5px;border:none;background:transparent;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:500;color:var(--text2);cursor:pointer;transition:all .18s;white-space:nowrap}
+.mode-btn.active{background:var(--grad);color:white;box-shadow:0 1px 6px rgba(232,37,58,.3)}
+.tool-btn{height:28px;padding:0 9px;border:1px solid var(--border);border-radius:var(--radius2);background:var(--white);color:var(--text2);font-family:'DM Sans',sans-serif;font-size:12px;font-weight:500;cursor:pointer;display:flex;align-items:center;gap:5px;transition:all .15s;flex-shrink:0}
+.tool-btn:hover{background:var(--bg2);border-color:var(--border2);color:var(--text)}
+.tool-btn svg{width:13px;height:13px}
+#run-stop-btn{height:28px;padding:0 14px;border:none;border-radius:var(--radius2);font-family:'DM Sans',sans-serif;font-size:12px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px;transition:all .22s cubic-bezier(.34,1.56,.64,1);flex-shrink:0;min-width:82px;justify-content:center;position:relative}
+#run-stop-btn.st-idle{background:var(--grad);color:white;box-shadow:0 2px 10px rgba(232,37,58,.3)}
+#run-stop-btn.st-idle:hover{box-shadow:0 4px 18px rgba(232,37,58,.45);transform:translateY(-1px)}
+#run-stop-btn.st-run{background:#0f0f15;color:#4ade80;box-shadow:0 0 0 1.5px #4ade80,0 0 12px rgba(74,222,128,.25);animation:rpulse 2s ease-in-out infinite}
+@keyframes rpulse{0%,100%{box-shadow:0 0 0 1.5px #4ade80,0 0 8px rgba(74,222,128,.2)}50%{box-shadow:0 0 0 1.5px #4ade80,0 0 20px rgba(74,222,128,.4)}}
+.run-spinner{width:10px;height:10px;border:2px solid rgba(74,222,128,.3);border-top-color:#4ade80;border-radius:50%;animation:spin .7s linear infinite;flex-shrink:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+.prob-badge{display:flex;align-items:center;gap:7px;padding:3px 10px;background:var(--bg2);border-radius:6px;font-size:12px;font-weight:500;color:var(--text2);flex-shrink:0;max-width:240px;overflow:hidden}
+.sim-ctrl{display:flex;align-items:center;gap:5px;flex-shrink:0}
+.brd-sel,.prt-sel{height:28px;padding:0 9px;border:1px solid var(--border);border-radius:var(--radius2);background:var(--white);color:var(--text2);font-family:'DM Sans',sans-serif;font-size:12px;font-weight:500;cursor:pointer;transition:all .15s;appearance:none;flex-shrink:0}
+.brd-sel:hover,.prt-sel:hover{background:var(--bg2);border-color:var(--border2)}
+.brd-sel:focus,.prt-sel:focus{outline:none;border-color:var(--pink);background:white;color:var(--text)}
+.conn-btn{height:28px;padding:0 11px;border:1px solid var(--border);border-radius:var(--radius2);background:var(--white);color:var(--text2);font-family:'DM Sans',sans-serif;font-size:12px;font-weight:500;cursor:pointer;transition:all .15s;flex-shrink:0;display:flex;align-items:center;gap:6px}
+.conn-btn:hover{background:var(--bg2);border-color:var(--border2)}
+.conn-btn.connected{background:#eef2ff;color:#4338ca;border-color:#c7d2fe;font-weight:600}
+.conn-btn.running{background:#f0fdf4;color:#15803d;border-color:#86efac;font-weight:600}
+.sdot{width:7px;height:7px;min-width:7px;border-radius:50%;background:#8888aa}
+.sdot.running{background:#4ade80;animation:blink 1s ease-in-out infinite}
+.sdot.connected{background:#4338ca}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+.vrfy-btn{height:28px;padding:0 11px;border:1px solid var(--border);border-radius:var(--radius2);background:var(--white);color:var(--text2);font-family:'DM Sans',sans-serif;font-size:12px;font-weight:600;cursor:pointer;transition:all .15s;display:flex;align-items:center;gap:5px;flex-shrink:0}
+.vrfy-btn:hover{background:var(--bg2);border-color:var(--border2);color:var(--text)}
+.vrfy-btn.verified{background:#dbeafe;color:#0c4a6e;border-color:#7dd3fc}
+#submit-btn{height:28px;padding:0 14px;border:none;border-radius:var(--radius2);background:var(--grad);color:white;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:600;cursor:pointer;transition:all .2s cubic-bezier(.34,1.56,.64,1);box-shadow:0 2px 10px rgba(232,37,58,.25);display:flex;align-items:center;gap:6px;flex-shrink:0;margin-left:auto}
+#submit-btn:hover{box-shadow:0 4px 16px rgba(232,37,58,.4);transform:translateY(-1px)}
+
+/* ── MAIN LAYOUT ── */
+#main{flex:1;display:flex;overflow:hidden;position:relative}
+
+/* ── SIDEBARS ── */
+#left-sidebar,#right-sidebar{background:var(--white);display:flex;flex-direction:column;flex-shrink:0;overflow:hidden;transition:width var(--slide-speed) var(--slide-ease),opacity var(--slide-speed) var(--slide-ease),transform var(--slide-speed) var(--slide-ease);position:relative;z-index:30}
+#left-sidebar{width:var(--sidebar-w);border-right:1px solid var(--border)}
+#left-sidebar.collapsed{width:0!important;opacity:0;transform:translateX(-20px);pointer-events:none;border-right:none}
+#right-sidebar{width:var(--rsidebar-w);border-left:1px solid var(--border)}
+#right-sidebar.collapsed{width:0!important;opacity:0;transform:translateX(20px);pointer-events:none;border-left:none}
+.sidebar-tabs{display:flex;border-bottom:1px solid var(--border);background:var(--bg2);padding:0 4px;gap:1px;overflow-x:auto;scrollbar-width:none;flex-shrink:0}
+.sidebar-tabs::-webkit-scrollbar{display:none}
+.stab{flex:1 0 auto;padding:8px 6px;font-size:10px;font-weight:700;text-align:center;cursor:pointer;color:var(--text3);border-bottom:2px solid transparent;transition:all .15s;letter-spacing:.2px;text-transform:uppercase;white-space:nowrap}
+.stab.active{color:var(--red);border-bottom-color:var(--red);background:var(--white)}
+.spanel{display:none;flex-direction:column;overflow-y:auto;flex:1}
+.spanel.active{display:flex;animation:fadein .18s ease}
+@keyframes fadein{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
+.padded{padding:16px}
+.resizer{width:5px;background:transparent;cursor:col-resize;flex-shrink:0;transition:background .15s;position:relative;z-index:20}
+.resizer::after{content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:2px;height:32px;border-radius:1px;background:var(--border2);pointer-events:none;transition:background .15s}
+.resizer:hover::after,.resizer.dragging::after{background:var(--pink)}
+.resizer:hover,.resizer.dragging{background:rgba(247,116,138,.08)}
+
+/* Components Panel */
+.comp-search-wrap{padding:8px 12px;border-bottom:1px solid var(--border);flex-shrink:0;background:var(--white)}
+.comp-search-wrap input{width:100%;border:1px solid var(--border);border-radius:var(--radius2);padding:6px 10px;font-family:'DM Sans',sans-serif;font-size:12px;color:var(--text);background:var(--bg2);outline:none}
+.comp-search-wrap input:focus{border-color:var(--pink);background:white}
+.comp-list{flex:1;overflow-y:auto}
+.comp-cat{padding:8px 12px 4px;font-size:10px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;color:var(--text3);margin-top:2px}
+.comp-item{display:flex;align-items:center;gap:9px;padding:7px 12px;cursor:grab;transition:background .12s;min-width:0}
+.comp-item:hover{background:var(--bg2)}
+.comp-item:active{cursor:grabbing}
+.comp-ico{width:28px;height:28px;background:var(--grad-soft);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;border:1px solid rgba(232,37,58,.12)}
+.comp-info{display:flex;flex-direction:column;min-width:0;flex:1}
+.comp-name-s{font-size:12px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.comp-sub{font-size:10px;color:var(--text3)}
+.drag-hint{font-size:9px;color:var(--text3);margin-left:auto;opacity:0;transition:opacity .15s;flex-shrink:0}
+.comp-item:hover .drag-hint{opacity:1}
+
+/* Q&A Panel */
+.q-list{flex:1;overflow-y:auto}
+.q-item{padding:8px 12px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .12s}
+.q-item:hover{background:var(--bg2)}
+.q-item.active{background:var(--grad-soft);border-left:3px solid var(--red)}
+.q-num{font-size:10px;color:var(--text3);margin-bottom:2px}
+.q-title{font-size:12px;font-weight:500;color:var(--text)}
+.q-tags{display:flex;gap:4px;margin-top:4px;flex-wrap:wrap}
+.qtag{font-size:9px;padding:1px 6px;border-radius:3px;font-weight:600}
+.qtag.easy{background:#dcfce7;color:#16a34a}
+.qtag.medium{background:#fef9c3;color:#a16207}
+.qtag.hard{background:#fee2e2;color:#b91c1c}
+.qtag.topic{background:var(--bg2);color:var(--text3)}
+
+/* Description Panel */
+.prob-header{margin-bottom:14px}
+.prob-number{font-size:11px;color:var(--text3);font-weight:500;margin-bottom:4px}
+.prob-title{font-size:17px;font-weight:700;color:var(--text);letter-spacing:-.3px;line-height:1.3}
+.prob-meta{display:flex;gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap}
+.badge{font-size:10px;font-weight:600;padding:2px 8px;border-radius:4px;letter-spacing:.2px}
+.badge.medium{background:#fef9c3;color:#a16207}
+.badge.hard{background:#fee2e2;color:#b91c1c}
+.badge.easy{background:#dcfce7;color:#16a34a}
+.badge.tag{background:var(--bg2);color:var(--text3)}
+.prob-section{margin:14px 0}
+.prob-section h4{font-size:12px;font-weight:700;color:var(--text);margin-bottom:6px}
+.prob-section p,.prob-section li{font-size:12.5px;color:var(--text2);line-height:1.65}
+.prob-section ul{padding-left:16px}
+.prob-section li{margin-bottom:3px}
+.ex-box{background:var(--bg2);border-radius:var(--radius2);padding:10px 12px;margin:8px 0;border-left:3px solid var(--pink)}
+.ex-box .lbl{font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px}
+.ex-box code{font-family:'DM Mono',monospace;font-size:11.5px;color:var(--text);display:block;line-height:1.6}
+
+/* Leaderboard */
+.lb-item{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--border);border-radius:var(--radius);margin-bottom:8px;font-size:12px;transition:all .15s;cursor:pointer;background:var(--white)}
+.lb-item:hover{box-shadow:0 2px 8px rgba(0,0,0,.06);border-color:var(--border2)}
+.lb-rank{font-weight:700;font-size:14px;width:20px;text-align:center;color:var(--text3)}
+.lb-rank.r1{color:#eab308;font-size:16px}
+.lb-rank.r2{color:#94a3b8}
+.lb-rank.r3{color:#b45309}
+.lb-av{width:26px;height:26px;border-radius:50%;background:var(--bg2);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:var(--text2)}
+.lb-info{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.lb-name{font-weight:600;color:var(--text);font-size:12px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.lb-meta{font-size:10px;color:var(--text3);margin-top:2px;display:flex;gap:6px}
+.lb-stat{font-weight:700;font-size:13px;text-align:right;display:flex;flex-direction:column;align-items:flex-end}
+.lb-score{color:#16a34a}
+.lb-time{font-size:10px;color:var(--text3);font-family:'DM Mono',monospace;margin-top:2px;font-weight:500}
+.lb-self{background:rgba(232,37,58,.04);border-color:rgba(232,37,58,.2)}
+
+/* Submissions */
+.sub-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--radius2);border:1px solid var(--border);margin-bottom:6px;font-size:12px;cursor:pointer;transition:background .12s}
+.sub-item:hover{background:var(--bg2)}
+.sub-st{font-weight:700;font-size:11px;padding:2px 6px;border-radius:3px;flex-shrink:0}
+.sub-ac{background:#dcfce7;color:#166534}
+.sub-wa{background:#fee2e2;color:#b91c1c}
+.sub-tle{background:#fef9c3;color:#a16207}
+.sub-wait{background:#e0e7ff;color:#3730a3}
+
+/* ── WORKSPACE ── */
+#workspace-pane{flex:1;display:flex;flex-direction:column;overflow:hidden;background:var(--bg);min-width:0}
+#canvas-tabbar{height:var(--tabbar-h);background:var(--bg2);border-bottom:1px solid var(--border);display:flex;align-items:stretch;overflow-x:auto;flex-shrink:0;scrollbar-width:none}
+#canvas-tabbar::-webkit-scrollbar{display:none}
+.ctab{display:flex;align-items:center;gap:6px;padding:0 14px;font-size:12px;font-weight:500;color:var(--text2);cursor:pointer;border-right:1px solid var(--border);white-space:nowrap;background:var(--bg2);transition:background .12s;position:relative;min-width:100px}
+.ctab:hover{background:var(--bg)}
+.ctab.active{background:var(--white);color:var(--text);font-weight:600}
+.ctab.active::after{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;background:var(--grad)}
+.tab-close{width:14px;height:14px;border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--text3);transition:all .12s;margin-left:auto}
+.ctab:hover .tab-close{color:var(--text2);background:var(--bg3)}
+.tab-add{padding:0 12px;font-size:16px;color:var(--text3);cursor:pointer;display:flex;align-items:center;transition:color .15s}
+.tab-add:hover{color:var(--red)}
+
+/* Canvas & Viewport */
+#viewport{flex:1;position:relative;overflow:hidden;background-color:#f8f9fb}
+#canvases-wrapper{position:absolute;width:32000px;height:32000px;left:0;top:0;overflow:visible;transform-origin:0 0}
+.circuit-canvas{position:absolute;inset:0;display:none;overflow:visible;
+  background-image:radial-gradient(circle,#c8d0dc 1.2px,transparent 1.2px),
+  linear-gradient(rgba(232,37,58,.03) 1px,transparent 1px),
+  linear-gradient(90deg,rgba(232,37,58,.03) 1px,transparent 1px),
+  linear-gradient(rgba(200,200,220,.2) 1px,transparent 1px),
+  linear-gradient(90deg,rgba(200,200,220,.2) 1px,transparent 1px);
+  background-size:22px 22px,88px 88px,88px 88px,22px 22px,22px 22px;
+  cursor:default}
+.circuit-canvas.active{display:block}
+.circuit-canvas.simulating::before{content:'';position:absolute;inset:0;background:rgba(74,222,128,.03);pointer-events:none;z-index:2;animation:simGlow 2s ease-in-out infinite}
+@keyframes simGlow{0%,100%{background:rgba(74,222,128,.02)}50%{background:rgba(74,222,128,.06)}}
+
+/* Component Cards */
+.placed-comp{position:absolute;background:#fff;border:1.5px solid #c8d0dc;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.1),0 1px 3px rgba(0,0,0,.06);cursor:move;user-select:none;display:flex;flex-direction:column;transition:box-shadow .15s,border-color .15s;z-index:10;overflow:visible}
+.placed-comp:hover{box-shadow:0 6px 20px rgba(0,0,0,.15),0 2px 6px rgba(0,0,0,.08);transform:translateY(-1px)}
+.placed-comp.selected{border-color:var(--red);box-shadow:0 0 0 3px rgba(232,37,58,.18),0 4px 16px rgba(232,37,58,.12);transform:none}
+.placed-comp.simulating-comp{border-color:#4ade80;box-shadow:0 0 0 2px rgba(74,222,128,.35),0 2px 12px rgba(74,222,128,.2)}
+.pc-title{display:flex;align-items:center;gap:6px;padding:5px 10px 4px;border-bottom:1px solid #e8eaed;background:linear-gradient(135deg,#f8f9fb,#f0f2f5);border-radius:9px 9px 0 0;flex-shrink:0}
+.pc-title-icon{width:16px;height:16px;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0}
+.pc-title-name{font-size:10.5px;font-weight:800;color:#1a2030;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;font-family:'DM Mono',monospace;text-transform:uppercase}
+.pc-title-badge{font-size:8px;font-weight:700;padding:1px 5px;border-radius:3px;letter-spacing:.4px;flex-shrink:0;background:rgba(37,99,235,.1);color:#2563eb}
+.pc-title-badge.mcu{background:rgba(232,37,58,.1);color:#e8253a}
+.pc-title-badge.drv{background:rgba(234,179,8,.12);color:#a16207}
+.pc-title-badge.sens{background:rgba(22,163,74,.1);color:#15803d}
+.pc-title-badge.pwr{background:rgba(239,68,68,.1);color:#dc2626}
+.pc-title-badge.pas{background:rgba(148,163,184,.15);color:#64748b}
+.comp-shell{width:100%;flex:1;display:grid;grid-template-columns:auto 1fr auto;min-width:0;min-height:0;padding:8px 0}
+.pin-rail{display:flex;flex-direction:column;justify-content:space-evenly;pointer-events:auto;min-width:0}
+.pin-rail.left{align-items:flex-start;padding-left:0}
+.pin-rail.right{align-items:flex-end;padding-right:0}
+.pin-item{display:flex;align-items:center;gap:0;min-width:0;height:20px;position:relative;cursor:crosshair}
+.pin-item.left{flex-direction:row}
+.pin-item.right{flex-direction:row-reverse}
+.pin-stub{width:10px;height:2px;flex-shrink:0;background:currentColor;opacity:.35;border-radius:1px}
+.pin-item.left .pin-stub{margin-right:-1px}
+.pin-item.right .pin-stub{margin-left:-1px}
+.comp-pin{width:10px;height:10px;border-radius:50%;background:#fff;border:2.5px solid #94a3b8;cursor:crosshair;transition:transform .12s,box-shadow .12s,border-color .12s;flex-shrink:0;z-index:2;box-shadow:0 0 0 0 transparent}
+.comp-pin:hover{transform:scale(1.35);box-shadow:0 0 0 3px rgba(232,37,58,.2);border-color:#e8253a!important}
+.comp-pin.active-wire{transform:scale(1.4);border-color:#4ade80!important;box-shadow:0 0 0 4px rgba(74,222,128,.3)!important;background:#f0fdf4}
+.comp-pin-label{font-size:10.5px;font-weight:700;color:#374151;font-family:'DM Mono',monospace;pointer-events:none;white-space:nowrap;padding:0 5px;overflow:hidden;text-overflow:ellipsis;max-width:90px}
+.pin-item[data-role="vcc"] .comp-pin{border-color:#ef4444;background:#fff5f5}
+.pin-item[data-role="vcc"] .comp-pin-label{color:#dc2626;font-weight:800}
+.pin-item[data-role="vcc"] .pin-stub{background:#ef4444;opacity:.5}
+.pin-item[data-role="gnd"] .comp-pin{border-color:#374151;background:#f8f9fa}
+.pin-item[data-role="gnd"] .comp-pin-label{color:#374151}
+.pin-item[data-role="gnd"] .pin-stub{background:#374151;opacity:.4}
+.pin-item[data-role="en"] .comp-pin{border-color:#f97316;background:#fff7ed}
+.pin-item[data-role="en"] .comp-pin-label{color:#ea580c}
+.pin-item[data-role="en"] .pin-stub{background:#f97316;opacity:.45}
+.pin-item[data-role="out"] .comp-pin{border-color:#22c55e;background:#f0fdf4}
+.pin-item[data-role="out"] .comp-pin-label{color:#16a34a;font-weight:800}
+.pin-item[data-role="out"] .pin-stub{background:#22c55e;opacity:.4}
+.pin-item[data-role="io"] .comp-pin{border-color:#3b82f6;background:#eff6ff}
+.pin-item[data-role="io"] .comp-pin-label{color:#2563eb}
+.pin-item[data-role="io"] .pin-stub{background:#3b82f6;opacity:.35}
+.pin-item[data-role="clk"] .comp-pin{border-color:#a855f7;background:#faf5ff}
+.pin-item[data-role="clk"] .comp-pin-label{color:#7c3aed}
+.pin-item[data-role="clk"] .pin-stub{background:#a855f7;opacity:.4}
+.pin-item[data-role="data"] .comp-pin{border-color:#06b6d4;background:#ecfeff}
+.pin-item[data-role="data"] .comp-pin-label{color:#0891b2}
+.pin-item[data-role="data"] .pin-stub{background:#06b6d4;opacity:.4}
+.comp-body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:4px 8px;min-width:0;min-height:0;pointer-events:none}
+.comp-body-graphic{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;flex:1;width:100%}
+.cb-chip{background:#1e2432;border-radius:4px;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 1px #2d3649,0 2px 6px rgba(0,0,0,.25);position:relative}
+.cb-chip::before{content:'';position:absolute;top:6px;left:6px;right:6px;bottom:6px;border:1px solid #3d4963;border-radius:2px}
+.cb-chip-dot{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.08);border:1px solid #3d4963}
+.cb-ic{background:linear-gradient(160deg,#f0f2f5,#e4e7ec);border-radius:3px;border:1px solid #c8d0dc;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+.cb-ic-label{font-size:11px;font-weight:800;color:#374151;font-family:'DM Mono',monospace;letter-spacing:.5px;z-index:1;text-align:center;line-height:1.2}
+.cb-ic::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(45deg,transparent,transparent 4px,rgba(0,0,0,.025) 4px,rgba(0,0,0,.025) 5px)}
+.cb-sensor{border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.cb-sensor-icon{font-size:20px;line-height:1}
+.cb-sensor-label{font-size:9px;font-weight:700;color:#4a5568;font-family:'DM Mono',monospace;letter-spacing:.3px}
+.cb-generic{border-radius:4px;border:1.5px dashed #c8d0dc;display:flex;align-items:center;justify-content:center;background:repeating-linear-gradient(-45deg,#f8f9fb,#f8f9fb 3px,#f0f2f5 3px,#f0f2f5 6px)}
+.cb-generic-icon{font-size:18px}
+
+/* Wires */
+.wire-layer{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:5;overflow:visible}
+.wire-layer *{pointer-events:stroke}
+.static-wire{transition:filter .2s;cursor:pointer;stroke-linecap:round;stroke-linejoin:round}
+.static-wire:hover{filter:drop-shadow(0 0 4px rgba(0,0,0,.4))}
+.selected-wire{filter:drop-shadow(0 0 6px rgba(232,37,58,.8))!important}
+.wire-preview{pointer-events:none}
+@keyframes flow-fwd{to{stroke-dashoffset:-16}}
+@keyframes flow-bwd{to{stroke-dashoffset:16}}
+.wanim-forward{stroke-dasharray:8 8;animation:flow-fwd .8s linear infinite}
+.wanim-backward{stroke-dasharray:8 8;animation:flow-bwd .8s linear infinite}
+
+/* Sim status bar */
+#sim-status-bar{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:rgba(15,15,21,.92);border:1px solid #4ade80;border-radius:8px;padding:6px 16px;z-index:25;display:none;align-items:center;gap:10px;backdrop-filter:blur(12px);box-shadow:0 0 20px rgba(74,222,128,.2);animation:fadeInDown .3s ease}
+#sim-status-bar.visible{display:flex}
+@keyframes fadeInDown{from{opacity:0;transform:translateX(-50%) translateY(-8px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
+.sim-dot-bar{width:8px;height:8px;border-radius:50%;background:#4ade80;animation:blink 1s ease-in-out infinite}
+.sim-text-bar{font-size:11px;font-weight:600;color:#4ade80;font-family:'DM Mono',monospace}
+
+/* Canvas Toolbar */
+#canvas-toolbar{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:4px;background:rgba(255,255,255,.96);border:1px solid var(--border);border-radius:10px;padding:5px 8px;box-shadow:var(--shadow2);z-index:20;backdrop-filter:blur(12px)}
+.canvas-tool{width:32px;height:32px;border-radius:7px;border:none;background:transparent;color:var(--text2);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:14px;transition:all .15s;position:relative}
+.canvas-tool:hover{background:var(--bg2);color:var(--text)}
+.canvas-tool.active{background:var(--grad-soft);color:var(--red)}
+.ctool-sep{width:1px;background:var(--border);margin:4px 3px}
+#zoom-indicator{position:absolute;bottom:14px;right:16px;font-size:11px;font-family:'DM Mono',monospace;color:var(--text3);background:rgba(255,255,255,.92);padding:3px 9px;border-radius:5px;border:1px solid var(--border);z-index:20;pointer-events:none}
+
+/* Wire floating pill */
+#wire-pill{display:none;position:absolute;top:20px;left:50%;transform:translateX(-50%);background:rgba(255,255,255,.97);border:1px solid var(--border);border-radius:30px;padding:6px 14px;box-shadow:var(--shadow2);z-index:30;align-items:center;gap:10px;backdrop-filter:blur(8px)}
+
+/* ── RIGHT SIDEBAR ── */
+#code-tabs{display:flex;border-bottom:1px solid var(--border);background:var(--bg2);padding:0 6px;flex-shrink:0;overflow-x:auto;scrollbar-width:none}
+#code-tabs::-webkit-scrollbar{display:none}
+.code-tab{padding:9px 10px;font-size:12px;font-weight:500;color:var(--text3);cursor:pointer;border-bottom:2px solid transparent;transition:all .15s;white-space:nowrap;flex-shrink:0}
+.code-tab:hover{color:var(--text2)}
+.code-tab.active{color:var(--red);border-bottom-color:var(--red);font-weight:600}
+#code-area{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.editor-panel{display:none;flex:1;flex-direction:column;overflow:hidden}
+.editor-panel.active{display:flex}
+
+/* Props */
+.props-container{overflow-y:auto;flex:1;padding:12px}
+.props-title{font-size:11px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.7px;margin-bottom:10px}
+.prop-group{margin-bottom:12px}
+.prop-label{font-size:11px;font-weight:600;color:var(--text2);margin-bottom:4px}
+.prop-input,.prop-select{width:100%;border:1px solid var(--border);border-radius:var(--radius2);padding:5px 8px;font-family:'DM Mono',monospace;font-size:12px;color:var(--text);background:var(--bg2);outline:none;transition:border-color .15s}
+.prop-input:focus,.prop-select:focus{border-color:var(--pink);background:white}
+.prop-select{font-family:'DM Sans',sans-serif}
+.btn-secondary{height:32px;padding:0 14px;border:1px solid var(--border);border-radius:var(--radius2);background:white;color:var(--text2);font-family:'DM Sans',sans-serif;font-size:12px;font-weight:500;cursor:pointer;transition:all .15s;width:100%}
+.btn-secondary:hover{background:var(--bg2);color:var(--text)}
+
+/* Code Editor */
+#code-scroll-container{flex:1;position:relative;overflow:hidden}
+#code-scroll-container pre{margin:0;padding:16px;font-family:'JetBrains Mono','Consolas',monospace;font-size:13px;line-height:1.6;background:transparent;color:#abb2bf;pointer-events:none;position:absolute;inset:0;overflow:hidden;white-space:pre}
+#code-input{position:absolute;inset:0;margin:0;padding:16px;font-family:'JetBrains Mono','Consolas',monospace;font-size:13px;line-height:1.6;color:transparent;background:transparent;caret-color:#528bff;outline:none;border:none;resize:none;white-space:pre;overflow:auto;z-index:2}
+.serial-output{flex:1;overflow-y:auto;padding:10px 14px;font-family:'JetBrains Mono',monospace;font-size:11px;color:#1a2030;background:#fdfdfe;white-space:pre-wrap}
+.serial-line{padding:1px 0;border-bottom:1px solid rgba(0,0,0,.03)}
+.serial-line.sys{color:#7c3aed}
+.serial-line.err{color:#dc2626}
+.serial-line.ok{color:#16a34a}
+
+/* ── LOGIN OVERLAY ── */
+#login-overlay{position:fixed;inset:0;background:linear-gradient(135deg,#1a1a2e 0%,#2d1f3d 100%);z-index:9000;display:flex;align-items:center;justify-content:center}
+.login-card{background:white;padding:36px 40px;border-radius:16px;box-shadow:0 32px 80px rgba(0,0,0,.4);width:400px;text-align:center}
+.login-logo{margin:0 auto 20px;width:56px;height:56px;background:var(--grad);border-radius:16px;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 24px rgba(232,37,58,.35)}
+.login-logo svg{width:28px;height:28px;fill:white}
+.login-card h2{font-size:24px;font-weight:700;color:var(--text);margin-bottom:4px}
+.login-card p.sub{color:var(--text2);font-size:13px;margin-bottom:20px}
+.login-tabs{display:flex;background:var(--bg2);border-radius:8px;padding:3px;margin-bottom:20px}
+.login-tab{flex:1;padding:7px;border-radius:6px;border:none;background:transparent;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:500;color:var(--text2);cursor:pointer;transition:all .2s}
+.login-tab.active{background:white;color:var(--text);font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,.1)}
+.login-field{width:100%;border:1.5px solid var(--border);border-radius:var(--radius2);padding:11px 14px;font-family:'DM Sans',sans-serif;font-size:14px;text-align:left;outline:none;background:var(--bg2);margin-bottom:12px;transition:all .2s;color:var(--text)}
+.login-field:focus{border-color:var(--pink);background:white;box-shadow:0 0 0 3px rgba(247,116,138,.12)}
+.login-btn{width:100%;height:46px;border:none;border-radius:var(--radius2);background:var(--grad);color:white;font-family:'DM Sans',sans-serif;font-size:15px;font-weight:600;cursor:pointer;box-shadow:0 4px 16px rgba(232,37,58,.3);transition:all .2s}
+.login-btn:hover{box-shadow:0 6px 24px rgba(232,37,58,.45);transform:translateY(-1px)}
+.login-error{color:#e8253a;font-size:12px;margin-top:8px;display:none}
+.login-hint{font-size:11px;color:var(--text3);margin-top:12px;line-height:1.6}
+.login-hint code{background:var(--bg2);padding:1px 5px;border-radius:3px;font-family:'DM Mono',monospace}
+
+/* Admin Modal */
+#admin-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:500;display:none;align-items:center;justify-content:center;backdrop-filter:blur(4px)}
+#admin-overlay.open{display:flex;animation:fadein .2s ease}
+#admin-modal{background:var(--white);border-radius:12px;width:900px;max-width:95vw;max-height:90vh;display:flex;flex-direction:column;box-shadow:0 24px 80px rgba(0,0,0,.25);overflow:hidden}
+.admin-header{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;background:var(--bg2);flex-shrink:0}
+.admin-header h2{font-size:15px;font-weight:700;color:var(--text);flex:1}
+.admin-badge{background:linear-gradient(135deg,#7c3aed,#a855f7);color:white;font-size:10px;font-weight:700;padding:2px 8px;border-radius:4px;letter-spacing:.5px}
+.admin-close{width:28px;height:28px;border:none;background:var(--bg3);border-radius:6px;cursor:pointer;font-size:16px;color:var(--text2);display:flex;align-items:center;justify-content:center;transition:all .15s}
+.admin-close:hover{background:var(--border2);color:var(--text)}
+.admin-body{display:flex;flex:1;overflow:hidden}
+.admin-nav{width:190px;border-right:1px solid var(--border);padding:10px 0;background:var(--bg2);flex-shrink:0}
+.admin-nav-item{padding:9px 14px;font-size:12px;font-weight:500;color:var(--text2);cursor:pointer;transition:all .12s;display:flex;align-items:center;gap:8px;border-left:2px solid transparent}
+.admin-nav-item:hover{background:var(--bg3);color:var(--text)}
+.admin-nav-item.active{color:#7c3aed;border-left-color:#7c3aed;background:rgba(124,58,237,.06);font-weight:600}
+.admin-content{flex:1;overflow-y:auto;padding:20px}
+.admin-section{display:none}
+.admin-section.active{display:block}
+.admin-section-title{font-size:14px;font-weight:700;color:var(--text);margin-bottom:14px}
+.stats-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+.stat-card{border-radius:8px;padding:16px;color:white;font-weight:700;cursor:default}
+.stat-card.purple{background:linear-gradient(135deg,#7c3aed,#a855f7)}
+.stat-card.red{background:linear-gradient(135deg,#e8253a,#f7748a)}
+.stat-card.green{background:linear-gradient(135deg,#16a34a,#4ade80)}
+.stat-value{font-size:32px;margin-bottom:4px}
+.stat-label{font-size:12px;opacity:.9}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.form-row.full{grid-template-columns:1fr}
+.form-group{display:flex;flex-direction:column}
+.form-label{font-size:11px;font-weight:600;color:var(--text2);margin-bottom:4px}
+.form-input,.form-textarea,.form-select{border:1px solid var(--border);border-radius:var(--radius2);padding:6px 10px;font-family:'DM Sans',sans-serif;font-size:12px;color:var(--text);background:var(--bg2);outline:none;transition:border-color .15s}
+.form-input:focus,.form-textarea:focus,.form-select:focus{border-color:var(--pink);background:white}
+.form-textarea{resize:vertical;font-family:'JetBrains Mono',monospace}
+.form-actions{display:flex;gap:8px;margin-top:16px}
+.btn-primary-sm{height:32px;padding:0 14px;border:none;border-radius:var(--radius2);background:var(--grad);color:white;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:600;cursor:pointer;transition:all .15s;box-shadow:0 2px 8px rgba(232,37,58,.2)}
+.btn-primary-sm:hover{box-shadow:0 4px 12px rgba(232,37,58,.35);transform:translateY(-1px)}
+.admin-q-item{padding:12px;border:1px solid var(--border);border-radius:var(--radius2);background:var(--bg2);cursor:pointer;transition:all .15s;margin-bottom:8px}
+.admin-q-item:hover{background:white;border-color:var(--pink)}
+
+/* Judgement queue */
+.j-item{padding:14px;border:1px solid var(--border);border-radius:var(--radius2);background:var(--bg2);margin-bottom:10px;transition:border-color .15s}
+.j-item:hover{border-color:var(--border2)}
+.j-item-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.j-status{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;padding:3px 10px;border-radius:4px}
+.j-status.AC{background:#dcfce7;color:#166534}
+.j-status.WA{background:#fee2e2;color:#b91c1c}
+.j-status.TLE{background:#fef9c3;color:#a16207}
+.j-status.WAITING{background:#e0e7ff;color:#3730a3}
+.j-controls{display:flex;gap:8px;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--border)}
+.j-btn{height:28px;padding:0 12px;border:1px solid var(--border);border-radius:var(--radius2);background:white;font-family:'DM Sans',sans-serif;font-size:11px;font-weight:600;cursor:pointer;transition:all .15s}
+.j-btn:hover{background:var(--bg2)}
+.j-btn.accept{background:#dcfce7;border-color:#86efac;color:#166534}
+.j-btn.accept:hover{background:#bbf7d0}
+.j-btn.reject{background:#fee2e2;border-color:#fca5a5;color:#b91c1c}
+.j-btn.reject:hover{background:#fecaca}
+
+/* User table */
+.user-table{width:100%;border-collapse:collapse;font-size:12px}
+.user-table th{text-align:left;padding:8px 10px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text3);border-bottom:2px solid var(--border)}
+.user-table td{padding:9px 10px;border-bottom:1px solid var(--border);color:var(--text2)}
+.user-table tr:hover td{background:var(--bg2)}
+.user-table .name-cell{font-weight:600;color:var(--text)}
+.user-badge-admin{font-size:9px;padding:1px 6px;background:rgba(124,58,237,.1);color:#7c3aed;border-radius:3px;font-weight:700;margin-left:5px}
+.user-badge-me{font-size:9px;padding:1px 6px;background:rgba(232,37,58,.1);color:#e8253a;border-radius:3px;font-weight:700;margin-left:5px}
+
+/* score input */
+.score-input{width:60px;border:1px solid var(--border);border-radius:4px;padding:3px 6px;font-family:'DM Mono',monospace;font-size:12px;text-align:center;outline:none}
+.score-input:focus{border-color:var(--pink)}
+
+/* Toast */
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(60px);background:var(--text);color:white;padding:9px 18px;border-radius:8px;font-size:13px;font-weight:500;z-index:9999;transition:transform .25s cubic-bezier(.34,1.56,.64,1);pointer-events:none;display:flex;align-items:center;gap:8px;box-shadow:0 4px 20px rgba(0,0,0,.2)}
+#toast.show{transform:translateX(-50%) translateY(0)}
+
+/* Schematic mode */
+body.schematic-mode .circuit-canvas{background:#fdfdfd;background-image:radial-gradient(#b0b0bb 1px,transparent 1px);background-size:20px 20px}
+body.schematic-mode .placed-comp{background:transparent;border-color:transparent!important;box-shadow:none!important;transform:none!important}
+body.schematic-mode .placed-comp:hover{outline:1px dashed rgba(0,0,128,.3)}
+body.schematic-mode .placed-comp.selected{outline:1px solid #000080;background:rgba(0,0,128,.03)}
+body.schematic-mode .comp-pin{width:6px;height:6px;background:white;border:1px solid #000080;box-shadow:none!important;border-radius:0}
+body.schematic-mode .comp-pin:hover{background:#000080}
+body.schematic-mode .comp-pin-label{color:#000080;background:rgba(253,253,253,.9)}
+body.schematic-mode .static-wire{stroke:#000080;stroke-width:1.5px!important}
+body.schematic-mode .selected-wire{stroke:var(--pink)!important;stroke-width:3px!important;filter:none}
+body.schematic-mode .comp-shell{background:transparent}
+body.schematic-mode .pc-title{background:rgba(0,0,128,.05);border-bottom-color:rgba(0,0,128,.2)}
+body.schematic-mode .pc-title-name{color:#000080}
+
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--bg3);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--border2)}
+
+#sel-box{position:fixed;border:1px solid rgba(37,99,235,.5);background:rgba(37,99,235,.07);pointer-events:none;z-index:9999}
+
+/* Confirm dialog */
+#confirm-overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:8000;display:none;align-items:center;justify-content:center;backdrop-filter:blur(3px)}
+#confirm-overlay.open{display:flex}
+.confirm-box{background:white;border-radius:12px;padding:24px;width:360px;text-align:center;box-shadow:0 16px 48px rgba(0,0,0,.2)}
+.confirm-box h3{font-size:16px;margin-bottom:8px}
+.confirm-box p{color:var(--text2);font-size:13px;margin-bottom:20px;line-height:1.5}
+.confirm-btns{display:flex;gap:10px;justify-content:center}
+.cbtn{height:36px;padding:0 20px;border-radius:var(--radius2);font-family:'DM Sans',sans-serif;font-size:13px;font-weight:600;cursor:pointer;transition:all .15s;border:1px solid var(--border)}
+.cbtn.primary{background:var(--grad);color:white;border:none;box-shadow:0 2px 8px rgba(232,37,58,.25)}
+.cbtn.secondary{background:white;color:var(--text2)}
+.cbtn:hover{opacity:.9;transform:translateY(-1px)}
+
+/* VISUAL OUTPUT WIDGETS */
+.vo-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(130px, 1fr)); gap:12px; margin-bottom:16px; width:100%; }
+.vo-widget { background:#262626; border:1px solid #333; border-radius:6px; padding:12px; display:flex; flex-direction:column; align-items:center; justify-content:center; position:relative; }
+.vo-title { font-size:10px; font-weight:700; color:#858585; text-transform:uppercase; margin-bottom:10px; align-self:flex-start; letter-spacing:0.5px; }
+.vo-led { width:20px; height:20px; border-radius:50%; background:#3f3f46; box-shadow:inset 0 2px 4px rgba(0,0,0,0.5); transition:all 0.1s; border:1px solid #27272a; }
+.vo-led.on { background:#ef4444; box-shadow:0 0 12px #ef4444, inset 0 1px 3px rgba(255,255,255,0.4); border-color:#fca5a5; }
+.vo-motor { width:36px; height:36px; border-radius:50%; border:3px dashed #a1a1aa; display:flex; align-items:center; justify-content:center; }
+.vo-motor.spin { animation:spin 1s linear infinite; }
+@keyframes spin { 100% { transform:rotate(360deg); } }
+.vo-motor-inner { width:10px; height:10px; background:#71717a; border-radius:50%; }
+.vo-servo-base { width:36px; height:36px; border-radius:50%; border:3px solid #52525b; position:relative; display:flex; align-items:center; justify-content:center; background:#3f3f46; }
+.vo-servo-arm { position:absolute; width:6px; height:20px; background:#f59e0b; top:-2px; left:12px; transform-origin:bottom center; transition:transform 0.2s ease; border-radius:3px; }
+.vo-scope { width:100%; height:40px; background:#000; border-radius:4px; position:relative; overflow:hidden; border:1px solid #10b981; }
+.vo-scope-line { stroke:#10b981; stroke-width:1.5; fill:none; transition:all 0.2s ease; }
+.vo-multi { font-family:'JetBrains Mono',monospace; font-size:16px; font-weight:700; color:#fcd34d; background:#1a1a1a; padding:4px 8px; border-radius:4px; border:1px solid #404040; letter-spacing:1px; min-width:80px; text-align:center; }
+.vo-temp { display:flex; align-items:center; gap:8px; color:#ef4444; font-weight:700; font-size:15px; font-family:'JetBrains Mono',monospace; }
+.vo-temp-icon { font-size:18px; line-height:1; }
+body.dark-theme {
+  --white:#1e1e1e; --bg:#121212; --bg2:#252526; --bg3:#333333;
+  --border:#3e3e42; --border2:#555555;
+  --text:#e0e0e0; --text2:#a0a0a0; --text3:#6b6b6b;
+}
+</style>
+</head>
+<body class="schematic-mode">
+
+<!-- LOGIN OVERLAY -->
+<div id="login-overlay">
+  <div class="login-card">
+    <div class="login-logo"><svg viewBox="0 0 16 16"><path d="M2 8 L8 2 L14 8 L8 14 Z"/></svg></div>
+    <h2>Redcanvas</h2>
+    <p class="sub">Hardware Design Platform</p>
+    <div class="login-tabs">
+      <button class="login-tab active" id="ltab-participant" onclick="switchLoginTab('participant')">Participant</button>
+      <button class="login-tab" id="ltab-admin" onclick="switchLoginTab('admin')">Admin</button>
+    </div>
+    <div id="login-participant-form">
+      <input type="text" class="login-field" id="login-id" placeholder="Participant ID (e.g. 1001)" onkeydown="if(event.key==='Enter')doLogin()">
+      <input type="password" class="login-field" id="login-pass" placeholder="Password (default: same as ID)" onkeydown="if(event.key==='Enter')doLogin()">
+      <div class="login-hint">Demo IDs: <code>1001</code>, <code>1002</code>, <code>1003</code> · Password same as ID</div>
+    </div>
+    <div id="login-admin-form" style="display:none">
+      <input type="text" class="login-field" id="admin-login-id" placeholder="Admin ID" onkeydown="if(event.key==='Enter')doLogin()">
+      <input type="password" class="login-field" id="admin-login-pass" placeholder="Admin Password" onkeydown="if(event.key==='Enter')doLogin()">
+      <div class="login-hint">Admin ID: <code>admin</code> · Password: <code>admin123</code></div>
+    </div>
+    <div class="login-error" id="login-error">Invalid credentials. Please try again.</div>
+    <button class="login-btn" onclick="doLogin()" style="margin-top:16px">Sign In →</button>
+  </div>
+</div>
+
+<!-- TOPBAR -->
+<div id="topbar">
+  <a href="#" class="logo">
+    <div class="logo-icon"><svg viewBox="0 0 16 16"><path d="M2 8 L8 2 L14 8 L8 14 Z"/></svg></div>
+    <span class="logo-text">Redcanvas</span>
+  </a>
+  <div class="sep"></div>
+  <button class="ptb" id="btn-toggle-left" title="Toggle left panel" onclick="togglePanel('left-sidebar')">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="1.5" y="2" width="13" height="12" rx="2"/><line x1="6" y1="2" x2="6" y2="14"/></svg>
+  </button>
+  <div class="sep"></div>
+  <div class="mode-toggle">
+    <button class="mode-btn active" id="btn-schematic" onclick="setMode(this,'schematic')">⬡ Schematic</button>
+    <button class="mode-btn" id="btn-simulate" onclick="setMode(this,'simulate')">▶ Simulate</button>
+  </div>
+  <div class="sep"></div>
+  <div class="sim-ctrl">
+    <select class="brd-sel" id="board-selector" onchange="changeBoard(this.value)">
+      <option value="esp32">📟 ESP32 DevKit V1</option>
+      <option value="uno">📟 Arduino Uno R3</option>
+      <option value="nano">📟 Arduino Nano</option>
+      <option value="stm32">📟 STM32 BluePill</option>
+      <option value="pico">📟 Raspberry Pi Pico</option>
+    </select>
+    <select class="prt-sel" id="port-selector" onchange="changePort(this.value)">
+      <option value="COM3">🔌 COM3</option>
+      <option value="COM5">🔌 COM5</option>
+      <option value="ttyUSB0">🔌 /dev/ttyUSB0</option>
+      <option value="ttyACM0">🔌 /dev/ttyACM0</option>
+    </select>
+    <button class="conn-btn" id="connect-btn" onclick="toggleConnection()"><div class="sdot" id="conn-dot"></div><span id="conn-label">Offline</span></button>
+    <button class="vrfy-btn" id="verify-btn" onclick="verifyCode()">✓ Verify</button>
+  </div>
+  <div class="sep"></div>
+  <button id="run-stop-btn" class="st-idle" onclick="toggleSimulation()">
+    <svg id="run-icon" viewBox="0 0 16 16" fill="currentColor" width="12" height="12"><polygon points="4,2 14,8 4,14"/></svg>
+    <span id="run-label">Run</span>
+  </button>
+  <div class="sep"></div>
+  <div class="prob-badge" id="problem-badge">
+    <div style="width:7px;height:7px;border-radius:50%;background:#f59e0b"></div>
+    <span id="prob-badge-text">#47 · ESP32 Hardware Platform</span>
+  </div>
+  <button class="prob-badge" id="user-badge" onclick="showUserMenu()" style="cursor:pointer;margin-left:4px;border:none;background:var(--bg2);position:relative" title="Account">
+    <i class="fa-solid fa-user" style="color:var(--text3)"></i>
+    <span id="user-name-display">Guest</span>
+    <span id="user-role-badge" style="display:none;font-size:9px;padding:1px 5px;border-radius:3px;font-weight:700;margin-left:2px"></span>
+  </button>
+  <!-- User dropdown -->
+  <div id="user-dropdown" style="display:none;position:absolute;top:42px;right:80px;background:white;border:1px solid var(--border);border-radius:8px;box-shadow:var(--shadow2);z-index:200;min-width:160px;overflow:hidden">
+    <div style="padding:10px 14px;border-bottom:1px solid var(--border);background:var(--bg2)">
+      <div style="font-size:12px;font-weight:700" id="dd-name">—</div>
+      <div style="font-size:10px;color:var(--text3)" id="dd-id">—</div>
+    </div>
+    <div style="padding:4px 0">
+      <div class="dd-item" onclick="switchToMySubmissions()" style="padding:8px 14px;font-size:12px;cursor:pointer;color:var(--text2)" onmouseenter="this.style.background='var(--bg2)'" onmouseleave="this.style.background=''">📋 My Submissions</div>
+      <div class="dd-item" onclick="switchToLeaderboard()" style="padding:8px 14px;font-size:12px;cursor:pointer;color:var(--text2)" onmouseenter="this.style.background='var(--bg2)'" onmouseleave="this.style.background=''">🏆 Leaderboard</div>
+      <div style="height:1px;background:var(--border);margin:4px 0"></div>
+      <div class="dd-item" onclick="logout()" style="padding:8px 14px;font-size:12px;cursor:pointer;color:#e8253a" onmouseenter="this.style.background='var(--bg2)'" onmouseleave="this.style.background=''">Sign Out</div>
+    </div>
+  </div>
+  <button class="ptb" id="admin-btn" onclick="openAdmin()" style="display:none;margin-left:2px" title="Admin Panel">
+    <svg viewBox="0 0 16 16" fill="currentColor" width="13" height="13"><path d="M8 1a2 2 0 100 4 2 2 0 000-4zM4 8a2 2 0 100 4 2 2 0 000-4zM12 8a2 2 0 100 4 2 2 0 000-4z"/></svg>
+  </button>
+  <button class="ptb" id="settings-btn" onclick="openSettings()" style="margin-left:4px" title="Settings">
+    <i class="fa-solid fa-gear"></i>
+  </button>
+  <button id="submit-btn" onclick="submitSolution()">
+    <svg viewBox="0 0 16 16" fill="currentColor" width="14" height="14"><polygon points="4,12 8,3 12,12 10,12 10,15 6,15 6,12"/></svg>
+    Submit
+  </button>
+  <button class="ptb" onclick="togglePanel('right-sidebar')" style="margin-left:4px">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="1.5" y="2" width="13" height="12" rx="2"/><line x1="10" y1="2" x2="10" y2="14"/></svg>
+  </button>
+</div>
+
+<!-- MAIN -->
+<div id="main">
+  <!-- LEFT SIDEBAR -->
+  <div id="left-sidebar">
+    <div class="sidebar-tabs">
+      <div class="stab active" onclick="switchSidebar(this,'components')">Comps</div>
+      <div class="stab" onclick="switchSidebar(this,'questions')">Q&amp;A</div>
+      <div class="stab" onclick="switchSidebar(this,'description')">Problem</div>
+      <div class="stab" onclick="switchSidebar(this,'solutions')">Leaderboard</div>
+      <div class="stab" onclick="switchSidebar(this,'submissions')">My Subs</div>
+    </div>
+    <div id="panel-components" class="spanel active" style="padding-bottom:20px;overflow:hidden;display:flex;flex-direction:column"></div>
+    <div id="panel-questions" class="spanel">
+      <div style="padding:8px 12px;border-bottom:1px solid var(--border);flex-shrink:0">
+        <input type="text" style="width:100%;border:1px solid var(--border);border-radius:var(--radius2);padding:6px 10px;font-family:'DM Sans',sans-serif;font-size:12px;color:var(--text);background:var(--bg2);outline:none" placeholder="Search problems…" oninput="filterQuestions(this.value)">
+      </div>
+      <div class="q-list" id="q-list"></div>
+    </div>
+    <div id="panel-description" class="spanel padded"><div id="desc-content"></div></div>
+    <div id="panel-solutions" class="spanel padded"><div id="solutions-list"></div></div>
+    <div id="panel-submissions" class="spanel padded"><div id="submissions-list"></div></div>
+  </div>
+
+  <div class="resizer" id="pane-resizer"></div>
+
+  <!-- WORKSPACE -->
+  <div id="workspace-pane">
+    <div id="canvas-tabbar">
+      <div class="tab-add" onclick="addTab()">+</div>
+    </div>
+    <div id="viewport">
+      <div id="canvases-wrapper"></div>
+      <div id="sim-status-bar">
+        <div class="sim-dot-bar"></div>
+        <span class="sim-text-bar" id="sim-text">SIMULATING — 0s</span>
+      </div>
+      <div id="wire-pill">
+        <input type="color" id="pill-color" style="width:24px;height:24px;border:none;padding:0;cursor:pointer;background:transparent;border-radius:50%" onchange="updateSelectedWire('color',this.value)">
+        <select id="pill-width" style="border:1px solid var(--border);border-radius:8px;padding:4px 8px;font-size:11px;outline:none;background:white;cursor:pointer;font-family:'DM Sans',sans-serif" onchange="updateSelectedWire('width',this.value)">
+          <option value="2">2px</option><option value="3" selected>3px</option><option value="4">4px</option>
+        </select>
+        <button onclick="deleteSelected()" style="border:none;background:transparent;cursor:pointer;color:#ef4444;font-size:14px;padding:4px;display:flex;align-items:center;justify-content:center;border-radius:6px"><i class="fa-solid fa-trash"></i></button>
+        <div style="width:1px;height:16px;background:var(--border);margin:0 2px"></div>
+        <button onclick="document.getElementById('wire-pill').style.display='none'" style="border:none;background:transparent;cursor:pointer;color:var(--text3);font-size:14px;padding:4px"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div id="canvas-toolbar">
+        <button class="canvas-tool active" title="Select (V)" onclick="setCanvasTool(this,'select')"><svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M2 2l7 13 2-5 5-2z"/></svg></button>
+        <button class="canvas-tool" title="Wire (W)" onclick="setCanvasTool(this,'wire')"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 8h12M8 2v12"/></svg></button>
+        <button class="canvas-tool" title="Pen Wire (P)" onclick="setCanvasTool(this,'pen')"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg></button>
+        <button class="canvas-tool" title="Pan (Space)" onclick="setCanvasTool(this,'pan')"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M10 9h4V6h3l-5-5-5 5h3v3zm-1 1H6V7l-5 5 5 5v-3h3v-4zm14 2l-5-5v3h-3v4h3v3l5-5zm-9 3h-4v3H7l5 5 5-5h-3v-3z"/></svg></button>
+        <div class="ctool-sep"></div>
+        <button class="canvas-tool" title="Zoom In (+)" onclick="doZoom(1)"><svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M7 1a6 6 0 100 12A6 6 0 007 1zm0 2a4 4 0 110 8A4 4 0 017 3zm-1 3v2H4v1h2v2h1V9h2V8H8V6z"/><path d="M11.5 10.1l3.2 3.2-.7.7-3.2-3.2z"/></svg></button>
+        <button class="canvas-tool" title="Zoom Out (-)" onclick="doZoom(-1)"><svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M7 1a6 6 0 100 12A6 6 0 007 1zm0 2a4 4 0 110 8A4 4 0 017 3zm-2 4h4v1H5z"/><path d="M11.5 10.1l3.2 3.2-.7.7-3.2-3.2z"/></svg></button>
+        <button class="canvas-tool" title="Fit (F)" onclick="fitToScreen()"><svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M1 1h4v1H2v3H1zm10 0h4v4h-1V2h-3zM1 10h1v3h3v1H1zm14 0v4h-4v-1h3v-3z"/></svg></button>
+        <div class="ctool-sep"></div>
+        <button class="canvas-tool" title="Delete (Del)" onclick="deleteSelected()"><svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M6 2h4v1H6zM3 4h10v1H3zm1 1h8l-.8 9H4.8L4 5z"/></svg></button>
+        <button class="canvas-tool" title="Clear Canvas" onclick="clearCanvas()"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg></button>
+      </div>
+      <div id="zoom-indicator">100%</div>
+    </div>
+  </div>
+
+  <div class="resizer" id="rpane-resizer"></div>
+
+  <!-- RIGHT SIDEBAR -->
+  <div id="right-sidebar" style="display:flex;flex-direction:column">
+    <div id="code-tabs">
+      <div class="code-tab active" id="tab-code" onclick="switchCodeTab(this,'code')">CODE</div>
+      <div class="code-tab" id="tab-output" onclick="switchCodeTab(this,'output')">OUTPUT</div>
+      <div class="code-tab" id="tab-props" onclick="switchCodeTab(this,'props')">PROPS</div>
+    </div>
+    <div id="code-area">
+      <div id="panel-code" class="editor-panel active" style="background:#282c34">
+        <div style="display:flex;gap:8px;padding:8px 12px;background:#f4f6f8;border-bottom:1px solid #d4d8de;align-items:center;flex-shrink:0">
+          <span style="font-size:10px;font-weight:700;color:#8896aa;letter-spacing:.5px">DEMOS:</span>
+          <button onclick="loadCodeDemo('blink')" style="background:#fff;border:1px solid #d4d8de;padding:3px 10px;border-radius:12px;font-size:11px;color:#4a5568;cursor:pointer">Blink LED</button>
+          <button onclick="loadCodeDemo('servo')" style="background:#fff;border:1px solid #d4d8de;padding:3px 10px;border-radius:12px;font-size:11px;color:#4a5568;cursor:pointer">Servo Sweep</button>
+          <button onclick="loadCodeDemo('analog')" style="background:#fff;border:1px solid #d4d8de;padding:3px 10px;border-radius:12px;font-size:11px;color:#4a5568;cursor:pointer">Analog Read</button>
+        </div>
+        <div id="code-scroll-container">
+          <pre><code id="code-highlight" class="language-cpp"></code></pre>
+          <textarea id="code-input" spellcheck="false" oninput="updateHighlight();updateLineCount(this)" onscroll="syncScroll(this)" onkeydown="handleCodeTab(event)">// Redcanvas — Embedded Systems Simulator
+// 1. Drag components onto the canvas
+// 2. Draw wires between pin handles
+// 3. Connect a port, then click Run!
+
+void setup() {
+  Serial.begin(9600);
+  Serial.println("Redcanvas ready!");
+  pinMode(2, OUTPUT);
+}
+
+void loop() {
+  digitalWrite(2, HIGH);
+  delay(500);
+  digitalWrite(2, LOW);
+  delay(500);
+}</textarea>
+        </div>
+        <div style="display:flex;gap:12px;padding:6px 14px;background:#fff;border-top:1px solid #d4d8de;align-items:center;font-size:11px;color:#8896aa;flex-shrink:0">
+          <span id="line-count-display">16 lines</span>
+          <div style="width:1px;height:12px;background:#d4d8de"></div>
+          <span id="board-display" style="color:#7c3aed">ESP32 DevKit V1</span>
+          <div style="width:1px;height:12px;background:#d4d8de"></div>
+          <span id="port-display">COM3</span>
+        </div>
+        <div style="background:#fff;height:36%;display:flex;flex-direction:column;flex-shrink:0;border-top:2px solid var(--border)">
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 12px;border-bottom:1px solid #d4d8de;flex-shrink:0">
+            <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:#4a5568">
+              <div id="serial-dot" style="width:6px;height:6px;border-radius:50%;background:#8888aa"></div>
+              <span>Serial Monitor</span>
+              <span id="baud-label" style="color:#8896aa;margin-left:2px">9600</span>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center">
+              <select id="baud-select" onchange="changeBaud(this.value)" style="border:1px solid #d4d8de;border-radius:8px;padding:2px 6px;font-size:10px;outline:none;background:white;cursor:pointer">
+                <option value="9600">9600</option><option value="115200">115200</option><option value="57600">57600</option>
+              </select>
+              <button onclick="clearSerial()" style="background:#fff;border:1px solid #d4d8de;padding:2px 8px;border-radius:8px;font-size:10px;color:#4a5568;cursor:pointer">Clear</button>
+            </div>
+          </div>
+          <div id="serial-output" class="serial-output"></div>
+          <div style="padding:5px 10px;border-top:1px solid #d4d8de;display:flex;gap:6px;flex-shrink:0">
+            <input type="text" id="serial-send-input" style="flex:1;border:1px solid #d4d8de;border-radius:6px;padding:4px 8px;font-family:'JetBrains Mono',monospace;font-size:11px;outline:none;background:var(--bg2)" placeholder="Send message…" onkeydown="if(event.key==='Enter')sendSerial()">
+            <button onclick="sendSerial()" style="border:none;background:var(--grad);color:white;padding:4px 10px;border-radius:6px;font-size:11px;cursor:pointer;font-weight:600">Send</button>
+          </div>
+        </div>
+      </div>
+      <div id="panel-output" class="editor-panel" style="padding:0;flex-direction:column;background:#1e1e1e;font-family:'JetBrains Mono',monospace;font-size:12px;color:#d4d4d4">
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 14px;background:#2d2d2d;border-bottom:1px solid #404040">
+          <div style="display:flex;align-items:center;gap:8px">
+            <div style="width:8px;height:8px;border-radius:50%;background:#10b981"></div>
+            <span style="font-weight:700;font-size:11px;color:#e5e5e5;letter-spacing:0.5px;text-transform:uppercase">Compiler & Output</span>
+          </div>
+          <button style="background:transparent;border:1px solid #555;padding:3px 10px;border-radius:12px;font-size:10px;color:#a3a3a3;cursor:pointer" onclick="document.getElementById('output-log').innerHTML='C++ Compiler Ready.<br>Waiting for input...'">Clear</button>
+        </div>
+        <div style="flex:1;overflow-y:auto;padding:12px 14px;position:relative">
+          <div style="margin-bottom:10px;font-size:11px;color:#858585">[System] CircuitCanvas Virtual Environment initialized.</div>
+          <div id="output-log" style="white-space:pre-wrap;line-height:1.6;color:#a6e22e">Output and compilation logs will appear here.</div>
+        </div>
+      </div>
+      <div id="panel-props" class="editor-panel">
+        <div class="props-container">
+          <div class="props-title" id="props-panel-title">Selection Props</div>
+          <div id="props-content"><div style="color:var(--text3);font-size:12px;padding:8px 0">Select a component or wire to edit its properties.</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ADMIN MODAL -->
+<div id="admin-overlay" onclick="adminOverlayClick(event)">
+  <div id="admin-modal">
+    <div class="admin-header">
+      <span class="admin-badge">ADMIN</span>
+      <h2>Admin Panel — Redcanvas</h2>
+      <button class="admin-close" onclick="closeAdmin()">✕</button>
+    </div>
+    <div class="admin-body">
+      <div class="admin-nav">
+        <div class="admin-nav-item active" onclick="switchAdminTab(this,'dashboard')"><span>📊</span>Dashboard</div>
+        <div class="admin-nav-item" onclick="switchAdminTab(this,'questions')"><span>📋</span>Questions</div>
+        <div class="admin-nav-item" onclick="switchAdminTab(this,'edit-q')"><span>✏️</span>Edit Question</div>
+        <div class="admin-nav-item" onclick="switchAdminTab(this,'users')"><span>👥</span>Users</div>
+        <div class="admin-nav-item" onclick="switchAdminTab(this,'judgement')"><span>⚖️</span>Judgement</div>
+        <div class="admin-nav-item" onclick="switchAdminTab(this,'leaderboard')"><span>🏆</span>Leaderboard</div>
+      </div>
+      <div class="admin-content">
+        <div class="admin-section active" id="admin-dashboard">
+          <div class="admin-section-title">Platform Overview</div>
+          <div class="stats-grid">
+            <div class="stat-card purple"><div class="stat-value" id="stat-q">3</div><div class="stat-label">Questions</div></div>
+            <div class="stat-card red"><div class="stat-value" id="stat-sub">3</div><div class="stat-label">Submissions</div></div>
+            <div class="stat-card green"><div class="stat-value" id="stat-ac">2</div><div class="stat-label">Accepted</div></div>
+          </div>
+          <div style="margin-top:8px">
+            <div style="font-size:12px;font-weight:700;margin-bottom:10px;color:var(--text)">Recent Submissions</div>
+            <div id="dash-recent-subs"></div>
+          </div>
+        </div>
+        <div class="admin-section" id="admin-questions">
+          <div class="admin-section-title">Manage Questions</div>
+          <div style="display:flex;gap:8px;margin-bottom:12px">
+            <button class="btn-primary-sm" onclick="newQuestion()">+ New Question</button>
+            <input style="flex:1;border:1px solid var(--border);border-radius:var(--radius2);padding:6px 10px;font-size:12px;background:var(--bg2);outline:none" placeholder="Search…" oninput="filterAdminQ(this.value)">
+          </div>
+          <div id="admin-q-list"></div>
+        </div>
+        <div class="admin-section" id="admin-edit-q">
+          <div class="admin-section-title" id="edit-q-title">New Question</div>
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">Number</label><input class="form-input" id="eq-num" type="number" placeholder="47"></div>
+            <div class="form-group"><label class="form-label">Difficulty</label><select class="form-select" id="eq-diff"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard</option></select></div>
+          </div>
+          <div class="form-row full"><div class="form-group"><label class="form-label">Title</label><input class="form-input" id="eq-title" type="text" placeholder="ESP32 PWM Motor Speed Control"></div></div>
+          <div class="form-row full"><div class="form-group"><label class="form-label">Tags (comma separated)</label><input class="form-input" id="eq-tags" type="text"></div></div>
+          <div class="form-row full"><div class="form-group"><label class="form-label">Description</label><textarea class="form-textarea" id="eq-desc" style="min-height:80px"></textarea></div></div>
+          <div class="form-row full"><div class="form-group"><label class="form-label">Circuit Requirements (one per line)</label><textarea class="form-textarea" id="eq-reqs"></textarea></div></div>
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">Example Input</label><textarea class="form-textarea" id="eq-ex-in"></textarea></div>
+            <div class="form-group"><label class="form-label">Example Output</label><textarea class="form-textarea" id="eq-ex-out"></textarea></div>
+          </div>
+          <div class="form-row full"><div class="form-group"><label class="form-label">Starter Code</label><textarea class="form-textarea" id="eq-code" style="min-height:100px;font-family:'JetBrains Mono',monospace"></textarea></div></div>
+          <div class="form-actions">
+            <button class="btn-primary-sm" onclick="saveQuestion()">💾 Save Question</button>
+            <button onclick="switchAdminTabById('questions')" style="height:32px;padding:0 14px;border:1px solid var(--border);border-radius:var(--radius2);background:white;color:var(--text2);font-size:12px;cursor:pointer">Cancel</button>
+          </div>
+        </div>
+        <div class="admin-section" id="admin-users">
+          <div class="admin-section-title">Manage Users</div>
+          <div style="display:flex;gap:8px;margin-bottom:14px;padding:12px;background:var(--bg2);border-radius:var(--radius2);border:1px solid var(--border)">
+            <input class="form-input" id="new-user-id" placeholder="User ID" style="width:90px">
+            <input class="form-input" id="new-user-name" placeholder="Full Name" style="flex:1">
+            <input class="form-input" id="new-user-pass" placeholder="Password" type="password" style="width:100px">
+            <button class="btn-primary-sm" onclick="addUser()">+ Add User</button>
+          </div>
+          <table class="user-table" id="admin-u-table">
+            <thead><tr><th>ID</th><th>Name</th><th>Role</th><th>Submissions</th><th>Best Score</th><th></th></tr></thead>
+            <tbody id="admin-u-list"></tbody>
+          </table>
+        </div>
+        <div class="admin-section" id="admin-judgement">
+          <div class="admin-section-title">Judgement Queue</div>
+          <div style="display:flex;gap:8px;margin-bottom:12px;align-items:center">
+            <select id="j-filter" onchange="renderAdminJudgement()" style="border:1px solid var(--border);border-radius:var(--radius2);padding:5px 10px;font-size:12px;background:white;outline:none">
+              <option value="all">All Submissions</option>
+              <option value="WAITING">Pending Only</option>
+              <option value="AC">Accepted</option>
+              <option value="WA">Wrong Answer</option>
+            </select>
+            <span id="j-count" style="font-size:11px;color:var(--text3)"></span>
+          </div>
+          <div id="admin-j-list"></div>
+        </div>
+        <div class="admin-section" id="admin-leaderboard">
+          <div class="admin-section-title">Global Leaderboard</div>
+          <div id="admin-lb-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- CONFIRM DIALOG -->
+<div id="confirm-overlay">
+  <div class="confirm-box">
+    <h3 id="confirm-title">Are you sure?</h3>
+    <p id="confirm-msg">This action cannot be undone.</p>
+    <div class="confirm-btns">
+      <button class="cbtn secondary" onclick="closeConfirm(false)">Cancel</button>
+      <button class="cbtn primary" id="confirm-ok-btn" onclick="closeConfirm(true)">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<!-- SETTINGS MODAL -->
+<div id="settings-overlay" onclick="if(event.target===this)closeSettings()" style="position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9500;display:none;align-items:center;justify-content:center;backdrop-filter:blur(4px)">
+  <div style="background:var(--white);border-radius:12px;width:400px;max-width:95vw;display:flex;flex-direction:column;box-shadow:0 24px 80px rgba(0,0,0,.25);overflow:hidden">
+    <div style="padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;background:var(--bg2)">
+      <h2 style="font-size:15px;font-weight:700;color:var(--text);flex:1">Platform Settings</h2>
+      <button onclick="closeSettings()" style="width:28px;height:28px;border:none;background:var(--bg3);border-radius:6px;cursor:pointer;font-size:16px;color:var(--text2);display:flex;align-items:center;justify-content:center"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div style="padding:20px;display:flex;flex-direction:column;gap:16px;">
+      <div>
+        <div style="font-size:12px;font-weight:700;color:var(--text2);margin-bottom:8px">APPEARANCE</div>
+        <div style="display:flex;gap:8px">
+          <button onclick="setTheme('light')" style="flex:1;padding:8px;border:1px solid var(--border);border-radius:6px;background:#f9f9fb;color:#1a1a2e;cursor:pointer;font-weight:600">☀️ Light</button>
+          <button onclick="setTheme('dark')" style="flex:1;padding:8px;border:1px solid #555;border-radius:6px;background:#1e1e1e;color:#e0e0e0;cursor:pointer;font-weight:600">🌙 Dark</button>
+        </div>
+      </div>
+      <div>
+        <div style="font-size:12px;font-weight:700;color:var(--text2);margin-bottom:8px">LANGUAGE & TRANSLATION</div>
+        <div id="google_translate_element" style="margin-bottom:8px;min-height:32px;"></div>
+        <button onclick="translateToBangla()" style="width:100%;background:linear-gradient(135deg,#16a34a,#4ade80);color:white;border:none;padding:10px;border-radius:6px;font-weight:700;cursor:pointer;box-shadow:0 4px 12px rgba(22,163,74,0.3)">Click to translate to Bangla</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="text/javascript">
+function openSettings(){document.getElementById('settings-overlay').style.display='flex';}
+function closeSettings(){document.getElementById('settings-overlay').style.display='none';}
+function setTheme(theme){
+  if(theme==='dark') document.body.classList.add('dark-theme');
+  else document.body.classList.remove('dark-theme');
+  if(typeof showToast==='function') showToast(theme==='dark'?'Dark mode enabled':'Light mode enabled','🎨');
+}
+function googleTranslateElementInit(){
+  new google.translate.TranslateElement({pageLanguage:'en',includedLanguages:'bn,en',autoDisplay:false},'google_translate_element');
+}
+function translateToBangla(){
+  const select=document.querySelector('.goog-te-combo');
+  if(select){select.value='bn';select.dispatchEvent(new Event('change'));}
+  else if(typeof showToast==='function') showToast('Translate widget not loaded yet.','⏳');
+}
+</script>
+<script type="text/javascript" src="//translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
+
+<div id="toast"><span id="toast-icon">✓</span><span id="toast-msg">Done</span></div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+// COMPONENT DATABASE
+// ═══════════════════════════════════════════════════════
+function makeTwoSidedPins(names){
+  const lc=Math.ceil(names.length/2),left=names.slice(0,lc),right=names.slice(lc);
+  const pins=[];
+  left.forEach((n,i)=>pins.push({id:n.toLowerCase().replace(/[^a-z0-9]+/g,'_'),name:n,side:'left',pos:10+i*10}));
+  right.forEach((n,i)=>pins.push({id:n.toLowerCase().replace(/[^a-z0-9]+/g,'_'),name:n,side:'right',pos:10+i*10}));
+  return pins;
+}
+
+const COMP_DB={
+  'ESP32-WROOM':{icon:'<i class="fa-solid fa-microchip"></i>',w:160,h:220,pins:[
+    {id:'3v3',name:'3V3',side:'left',pos:15},{id:'en',name:'EN',side:'left',pos:30},
+    {id:'vp',name:'VP',side:'left',pos:45},{id:'vn',name:'VN',side:'left',pos:60},
+    {id:'io34',name:'IO34',side:'left',pos:75},{id:'io35',name:'IO35',side:'left',pos:90},
+    {id:'io32',name:'IO32',side:'left',pos:105},{id:'io33',name:'IO33',side:'left',pos:120},
+    {id:'io25',name:'IO25',side:'left',pos:135},{id:'io26',name:'IO26',side:'left',pos:150},
+    {id:'io27',name:'IO27',side:'left',pos:165},{id:'io14',name:'IO14',side:'left',pos:180},
+    {id:'io12',name:'IO12',side:'left',pos:195},
+    {id:'gnd',name:'GND',side:'right',pos:15},{id:'io23',name:'IO23',side:'right',pos:30},
+    {id:'io22',name:'IO22',side:'right',pos:45},{id:'tx0',name:'TX0',side:'right',pos:60},
+    {id:'rx0',name:'RX0',side:'right',pos:75},{id:'io21',name:'IO21',side:'right',pos:90},
+    {id:'io19',name:'IO19',side:'right',pos:105},{id:'io18',name:'IO18',side:'right',pos:120},
+    {id:'io5',name:'IO5',side:'right',pos:135},{id:'io17',name:'IO17',side:'right',pos:150},
+    {id:'io16',name:'IO16',side:'right',pos:165},{id:'io4',name:'IO4',side:'right',pos:180},
+    {id:'io0',name:'IO0',side:'right',pos:195}
+  ]},
+  'Arduino Uno':{icon:'<i class="fa-solid fa-microchip"></i>',w:160,h:230,pins:[
+    {id:'io0',name:'RX0',side:'right',pos:15},{id:'io1',name:'TX1',side:'right',pos:30},
+    {id:'io2',name:'D2',side:'right',pos:45},{id:'io3',name:'D3',side:'right',pos:60},
+    {id:'io4',name:'D4',side:'right',pos:75},{id:'io5',name:'D5',side:'right',pos:90},
+    {id:'io6',name:'D6',side:'right',pos:105},{id:'io7',name:'D7',side:'right',pos:120},
+    {id:'io8',name:'D8',side:'right',pos:135},{id:'io9',name:'D9',side:'right',pos:150},
+    {id:'io10',name:'D10',side:'right',pos:165},{id:'io11',name:'D11',side:'right',pos:180},
+    {id:'io12',name:'D12',side:'right',pos:195},{id:'io13',name:'D13',side:'right',pos:210},
+    {id:'vin',name:'VIN',side:'left',pos:15},{id:'gnd1',name:'GND',side:'left',pos:30},
+    {id:'gnd2',name:'GND',side:'left',pos:45},{id:'5v',name:'5V',side:'left',pos:60},
+    {id:'3v3',name:'3V3',side:'left',pos:75},{id:'rst',name:'RST',side:'left',pos:90},
+    {id:'a0',name:'A0',side:'left',pos:120},{id:'a1',name:'A1',side:'left',pos:135},
+    {id:'a2',name:'A2',side:'left',pos:150},{id:'a3',name:'A3',side:'left',pos:165},
+    {id:'a4',name:'A4',side:'left',pos:180},{id:'a5',name:'A5',side:'left',pos:195}
+  ]},
+  'RP2040':{icon:'<i class="fa-solid fa-microchip"></i>',w:120,h:180,pins:[
+    {id:'gp0',name:'GP0',side:'left',pos:15},{id:'gp1',name:'GP1',side:'left',pos:30},
+    {id:'gnd1',name:'GND',side:'left',pos:45},{id:'gp2',name:'GP2',side:'left',pos:60},
+    {id:'gp3',name:'GP3',side:'left',pos:75},{id:'gp28',name:'GP28',side:'right',pos:15},
+    {id:'gnd2',name:'GND',side:'right',pos:30},{id:'gp27',name:'GP27',side:'right',pos:45},
+    {id:'gp26',name:'GP26',side:'right',pos:60},{id:'run',name:'RUN',side:'right',pos:75}
+  ]},
+  'L298N':{icon:'<i class="fa-brands fa-connectdevelop"></i>',w:120,h:120,pins:[
+    {id:'ena',name:'ENA',side:'left',pos:20},{id:'in1',name:'IN1',side:'left',pos:35},
+    {id:'in2',name:'IN2',side:'left',pos:50},{id:'in3',name:'IN3',side:'left',pos:65},
+    {id:'in4',name:'IN4',side:'left',pos:80},{id:'enb',name:'ENB',side:'left',pos:95},
+    {id:'out1',name:'OUT1',side:'right',pos:30},{id:'out2',name:'OUT2',side:'right',pos:50},
+    {id:'out3',name:'OUT3',side:'right',pos:70},{id:'out4',name:'OUT4',side:'right',pos:90},
+    {id:'12v',name:'12V',side:'right',pos:15},{id:'gnd',name:'GND',side:'right',pos:100}
+  ]},
+  'DC Motor':{icon:'⚙️',w:100,h:80,pins:[
+    {id:'pwr1',name:'M+',side:'left',pos:30},{id:'pwr2',name:'M-',side:'left',pos:50}
+  ]},
+  '12V PSU':{icon:'🔋',w:80,h:70,pins:[
+    {id:'vcc',name:'+12V',side:'right',pos:25},{id:'gnd',name:'GND',side:'right',pos:45}
+  ]},
+  'Resistor':{icon:'🟧',w:80,h:60,pins:[
+    {id:'p1',name:'1',side:'left',pos:30},{id:'p2',name:'2',side:'right',pos:30}
+  ]},
+  'Capacitor':{icon:'🔷',w:70,h:80,pins:[
+    {id:'p1',name:'+',side:'left',pos:40},{id:'p2',name:'-',side:'right',pos:40}
+  ]},
+  'LED':{icon:'💡',w:60,h:80,pins:[
+    {id:'anode',name:'A',side:'left',pos:40},{id:'cathode',name:'C',side:'right',pos:40}
+  ]},
+  'DHT22':{icon:'🌡️',w:80,h:80,pins:[
+    {id:'vcc',name:'VCC',side:'left',pos:20},{id:'data',name:'DAT',side:'left',pos:40},{id:'gnd',name:'GND',side:'left',pos:60}
+  ]},
+  'MPU-6050':{icon:'🧭',w:100,h:80,pins:[
+    {id:'vcc',name:'VCC',side:'left',pos:15},{id:'gnd',name:'GND',side:'left',pos:30},
+    {id:'scl',name:'SCL',side:'left',pos:45},{id:'sda',name:'SDA',side:'left',pos:60},
+    {id:'int',name:'INT',side:'right',pos:30}
+  ]},
+  'HC-SR04':{icon:'📡',w:100,h:80,pins:[
+    {id:'vcc',name:'VCC',side:'left',pos:20},{id:'trig',name:'TRIG',side:'left',pos:40},
+    {id:'echo',name:'ECHO',side:'left',pos:60},{id:'gnd',name:'GND',side:'left',pos:80}
+  ]},
+  'Servo SG90':{icon:'🦾',w:95,h:70,pins:makeTwoSidedPins(['VCC','SIG','GND'])},
+  'Buzzer':{icon:'🔔',w:85,h:65,pins:makeTwoSidedPins(['VCC','SIG','GND'])},
+  'Relay 5V':{icon:'⚡',w:110,h:75,pins:makeTwoSidedPins(['VCC','IN','GND','COM','NO','NC'])},
+  'LCD 16×2':{icon:'🖥️',w:120,h:80,pins:makeTwoSidedPins(['VCC','GND','SDA','SCL'])},
+  'GPS NEO-6M':{icon:'🛰️',w:110,h:80,pins:makeTwoSidedPins(['VCC','GND','TX','RX'])},
+  'RFID RC522':{icon:'📡',w:120,h:85,pins:makeTwoSidedPins(['3.3V','GND','SCK','MOSI','MISO','CS','RST'])},
+  'MQ-2 Smoke':{icon:'💨',w:95,h:70,pins:makeTwoSidedPins(['VCC','A0','D0','GND'])},
+  'Potentiometer':{icon:'🔧',w:90,h:70,pins:makeTwoSidedPins(['VCC','SIG','GND'])},
+  'Oscilloscope': {
+    icon: '📈', w: 140, h: 100,
+    pins: [
+      { id: 'ch1', name: 'CH1', side: 'left', pos: 30 },
+      { id: 'ch2', name: 'CH2', side: 'left', pos: 50 },
+      { id: 'gnd', name: 'GND', side: 'left', pos: 70 }
+    ]
+  },
+  'Multimeter': {
+    icon: '📟', w: 100, h: 120,
+    pins: [
+      { id: 'v_ohm', name: 'V/Ω', side: 'bottom', pos: 30 },
+      { id: 'com', name: 'COM', side: 'bottom', pos: 50 },
+      { id: 'amp', name: 'A', side: 'bottom', pos: 70 }
+    ]
+  }
+};
+
+const COMP_CATEGORIES={
+  'Microcontrollers':['ESP32-WROOM','Arduino Uno','RP2040'],
+  'Sensors':['DHT22','MPU-6050','HC-SR04','MQ-2 Smoke','GPS NEO-6M','RFID RC522'],
+  'Actuators':['DC Motor','Servo SG90','Buzzer','Relay 5V','LCD 16×2'],
+  'Drivers':['L298N'],
+  'Passive':['Resistor','Capacitor','LED','Potentiometer'],
+  'Power':['12V PSU'],
+  'Instruments':['Oscilloscope','Multimeter']
+};
+
+// ═══════════════════════════════════════════════════════
+// GLOBAL STATE
+// ═══════════════════════════════════════════════════════
+let canvasCount=0,activeCanvasId=null,currentTool='select',compSearchText='';
+let wires=[],wireCounter=0,wireDrawing=false,wireStart=null;
+let penRouting=false,penStartPin=null,penWaypoints=[];
+let zoomLevel=1,panX=0,panY=0,isPanning=false;
+let startPanX,startPanY,startMouseX,startMouseY;
+let mmb_panning=false,mmb_startX,mmb_startY,mmb_startPanX,mmb_startPanY;
+let spaceToolBefore=null,isSelecting=false,selStartX,selStartY;
+let simRunning=false,simTimer=null,simElapsed=0;
+let currentBoard='esp32',currentPort='COM3',isConnected=false;
+let selectedComp=null,selectedWire=null;
+let confirmCallback=null;
+
+const boardNames={esp32:'ESP32 DevKit V1',uno:'Arduino Uno R3',nano:'Arduino Nano',stm32:'STM32 BluePill',pico:'Raspberry Pi Pico'};
+
+// ── DATA STORE ──
+let questions=[
+  {id:47,title:'ESP32 PWM Motor Speed Control',difficulty:'medium',tags:['PWM','ESP32','H-Bridge'],
+   desc:'Design and implement a closed-loop DC motor speed controller using an ESP32 microcontroller and L298N H-bridge driver.',
+   reqs:['Connect ESP32 GPIO18 → L298N ENA (PWM signal)','Connect ESP32 GPIO19 → L298N IN1','Connect ESP32 GPIO21 → L298N IN2','Connect 12V PSU → L298N 12V and GND'],
+   exIn:'targetRPM = 150',exOut:'steadyStateRPM ≈ 150 ± 5',
+   code:`#include "Arduino.h"\n\nconst int ENA = 18;\nconst int IN1 = 19;\nconst int IN2 = 21;\n\nvoid setup() {\n  Serial.begin(115200);\n  pinMode(ENA, OUTPUT);\n  pinMode(IN1, OUTPUT);\n  pinMode(IN2, OUTPUT);\n  digitalWrite(IN1, HIGH);\n  digitalWrite(IN2, LOW);\n}\n\nvoid loop() {\n  // Set motor speed via PWM\n  analogWrite(ENA, 128); // 50% duty cycle\n  Serial.println("Motor running at 50%");\n  delay(1000);\n}`},
+  {id:48,title:'I2C Sensor Fusion',difficulty:'hard',tags:['I2C','MPU6050'],
+   desc:'Implement sensor fusion using I2C with MPU-6050 IMU module.',
+   reqs:['SDA → GPIO21','SCL → GPIO22'],exIn:'targetAngle=45',exOut:'angle=45±2°',
+   code:`#include "Wire.h"\nvoid setup() { Wire.begin(21,22); Serial.begin(115200); }\nvoid loop() { delay(100); }`},
+  {id:31,title:'UART Serial Bridge',difficulty:'easy',tags:['UART'],
+   desc:'Build a bidirectional UART serial bridge.',
+   reqs:['UART0: TX→GPIO1, RX→GPIO3'],exIn:'message="Hello"',exOut:'received="Hello"',
+   code:`#include "Arduino.h"\nvoid setup() { Serial.begin(115200); }\nvoid loop() {\n  if(Serial.available()) Serial.write(Serial.read());\n}`}
+];
+
+// Users: id, name, password, role
+let compUsers=[
+  {id:'1001',name:'Alice Maker',password:'1001',role:'participant'},
+  {id:'1002',name:'Bob Builder',password:'1002',role:'participant'},
+  {id:'1003',name:'Charlie Dev',password:'1003',role:'participant'},
+  {id:'admin',name:'Administrator',password:'admin123',role:'admin'}
+];
+
+let submissions=[
+  {id:1,userId:'1001',user:'Alice Maker',qId:47,status:'AC',score:98,lang:'C++',ago:'2h',time:Date.now()-7200000,code:''},
+  {id:2,userId:'1002',user:'Bob Builder',qId:47,status:'WA',score:42,lang:'C++',ago:'3h',time:Date.now()-10800000,code:''},
+  {id:3,userId:'1001',user:'Alice Maker',qId:48,status:'AC',score:88,lang:'C',ago:'4h',time:Date.now()-14400000,code:''},
+  {id:4,userId:'1003',user:'Charlie Dev',qId:31,status:'AC',score:75,lang:'C++',ago:'5h',time:Date.now()-18000000,code:''}
+];
+let subIdCounter=5;
+
+let activeQId=47,editingQId=null;
+let currentUser=null;
+let currentLoginMode='participant';
+
+// ═══════════════════════════════════════════════════════
+// CONFIRM DIALOG
+// ═══════════════════════════════════════════════════════
+function showConfirm(title,msg,okLabel,cb){
+  document.getElementById('confirm-title').textContent=title;
+  document.getElementById('confirm-msg').textContent=msg;
+  document.getElementById('confirm-ok-btn').textContent=okLabel||'Confirm';
+  confirmCallback=cb;
+  document.getElementById('confirm-overlay').classList.add('open');
+}
+function closeConfirm(ok){
+  document.getElementById('confirm-overlay').classList.remove('open');
+  if(ok&&confirmCallback)confirmCallback();
+  confirmCallback=null;
+}
+
+// ═══════════════════════════════════════════════════════
+// LOGIN
+// ═══════════════════════════════════════════════════════
+function switchLoginTab(mode){
+  currentLoginMode=mode;
+  document.getElementById('ltab-participant').classList.toggle('active',mode==='participant');
+  document.getElementById('ltab-admin').classList.toggle('active',mode==='admin');
+  document.getElementById('login-participant-form').style.display=mode==='participant'?'block':'none';
+  document.getElementById('login-admin-form').style.display=mode==='admin'?'block':'none';
+  document.getElementById('login-error').style.display='none';
+}
+function doLogin(){
+  let uid,pass;
+  if(currentLoginMode==='admin'){
+    uid=document.getElementById('admin-login-id').value.trim();
+    pass=document.getElementById('admin-login-pass').value.trim();
+  } else {
+    uid=document.getElementById('login-id').value.trim();
+    pass=document.getElementById('login-pass').value.trim();
+  }
+  const user=compUsers.find(u=>u.id===uid&&u.password===pass);
+  const errEl=document.getElementById('login-error');
+  if(!user){errEl.style.display='block';return;}
+  if(currentLoginMode==='admin'&&user.role!=='admin'){errEl.textContent='Not an admin account.';errEl.style.display='block';return;}
+  errEl.style.display='none';
+  currentUser=user;
+  document.getElementById('login-overlay').style.display='none';
+  document.getElementById('user-name-display').textContent=user.name;
+  const rb=document.getElementById('user-role-badge');
+  rb.style.display=user.role==='admin'?'inline':'none';
+  rb.textContent='ADMIN';rb.style.cssText='display:inline;font-size:9px;padding:1px 5px;border-radius:3px;font-weight:700;background:rgba(124,58,237,.12);color:#7c3aed;margin-left:3px;';
+  document.getElementById('admin-btn').style.display=user.role==='admin'?'flex':'none';
+  // update dropdown
+  document.getElementById('dd-name').textContent=user.name;
+  document.getElementById('dd-id').textContent='ID: '+user.id+(user.role==='admin'?' · Admin':'');
+  showToast(`Welcome back, ${user.name}!`,'👋');
+}
+function logout(){
+  showConfirm('Sign Out','Are you sure you want to sign out?','Sign Out',()=>{
+    currentUser=null;
+    document.getElementById('login-id').value='';
+    document.getElementById('login-pass').value='';
+    document.getElementById('admin-login-id').value='';
+    document.getElementById('admin-login-pass').value='';
+    document.getElementById('login-overlay').style.display='flex';
+    document.getElementById('admin-btn').style.display='none';
+    document.getElementById('user-name-display').textContent='Guest';
+    document.getElementById('user-role-badge').style.display='none';
+    document.getElementById('user-dropdown').style.display='none';
+    showToast('Signed out','👋');
+  });
+}
+
+// User dropdown
+function showUserMenu(){
+  const dd=document.getElementById('user-dropdown');
+  dd.style.display=dd.style.display==='none'?'block':'none';
+}
+document.addEventListener('click',e=>{
+  if(!e.target.closest('#user-badge')&&!e.target.closest('#user-dropdown')){
+    document.getElementById('user-dropdown').style.display='none';
+  }
+});
+function switchToMySubmissions(){
+  document.getElementById('user-dropdown').style.display='none';
+  switchSidebar(document.querySelectorAll('.stab')[4],'submissions');
+}
+function switchToLeaderboard(){
+  document.getElementById('user-dropdown').style.display='none';
+  switchSidebar(document.querySelectorAll('.stab')[3],'solutions');
+}
+
+// ═══════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════
+function init(){
+  renderComponentsPanel();
+  renderQList();
+  loadQuestion(activeQId);
+  addTab('Circuit — Main');
+  addTab('Circuit — Power');
+  setTimeout(()=>populateDemoCanvas(activeCanvasId),100);
+  setupResizers();
+  applyTransform();
+}
+
+// ═══════════════════════════════════════════════════════
+// COMPONENTS PANEL — FIXED SEARCH
+// ═══════════════════════════════════════════════════════
+function getPinRole(name){
+  const n=(name||'').toUpperCase().replace(/\s+/g,'');
+  if(/^(3V3|3\.3V|5V|12V|VCC|VDD|VIN|VBUS|VBAT|\+12V)/.test(n)) return 'vcc';
+  if(/^(GND|GND\d*|AGND|DGND|VSS|-)/.test(n)) return 'gnd';
+  if(/^(EN|ENA|ENB|ENABLE|RST|RESET|NRST|BOOT|CE|CS)/.test(n)) return 'en';
+  if(/^(OUT|MISO|SDO|TX\d*|VOUT|DOUT)/.test(n)) return 'out';
+  if(/^(SCL|SCLK|SCK|CLK)/.test(n)) return 'clk';
+  if(/^(SDA|MOSI|SDI|DAT|DATA|DQ)/.test(n)) return 'data';
+  return 'io';
+}
+
+function renderComponentsPanel(){
+  const panel=document.getElementById('panel-components');
+  if(!panel)return;
+
+  const query=(compSearchText||'').trim().toLowerCase();
+  let totalShown=0;
+  let catHTML='';
+
+  for(const[cat,items] of Object.entries(COMP_CATEGORIES)){
+    const matches=items.filter(name=>{
+      if(!query)return true;
+      const db=COMP_DB[name];
+      const searchStr=`${name} ${cat} ${(db?.pins||[]).map(p=>p.name).join(' ')}`.toLowerCase();
+      return searchStr.includes(query);
+    });
+    if(!matches.length)continue;
+    catHTML+=`<div class="comp-cat">${cat}</div>`;
+    matches.forEach(name=>{
+      const db=COMP_DB[name];if(!db)return;
+      totalShown++;
+      catHTML+=`<div class="comp-item" draggable="true" ondragstart="startDrag(event,'${name.replace(/'/g,"\\'")}')">
+        <div class="comp-ico">${db.icon}</div>
+        <div class="comp-info">
+          <div class="comp-name-s" title="${name}">${name}</div>
+          <div class="comp-sub">${(db.pins||[]).length} pins · ${cat}</div>
+        </div>
+        <span class="drag-hint">drag</span>
+      </div>`;
+    });
+  }
+
+  if(!catHTML){catHTML='<div style="padding:18px 12px;color:var(--text3);font-size:12px;text-align:center">No components match "<strong>'+query+'</strong>"</div>';}
+
+  panel.innerHTML=`
+    <div class="comp-search-wrap" style="flex-shrink:0">
+      <input id="comp-search-input" type="text"
+        placeholder="Search by name, category, or pin…"
+        value="${(compSearchText||'').replace(/"/g,'&quot;')}"
+        oninput="filterComponents(this.value)">
+      <div style="margin-top:5px;font-size:10px;color:var(--text3)">
+        ${query ? `<span style="color:var(--red)">Showing ${totalShown} result${totalShown!==1?'s':''}</span> for "<em>${query}</em>"` : `${totalShown} components · drag to canvas`}
+      </div>
+    </div>
+    <div class="comp-list">${catHTML}</div>`;
+}
+
+function filterComponents(v){
+  compSearchText=v||'';
+  renderComponentsPanel();
+  // Keep focus on input
+  const inp=document.getElementById('comp-search-input');
+  if(inp){const pos=inp.value.length;inp.setSelectionRange(pos,pos);inp.focus();}
+}
+
+// ═══════════════════════════════════════════════════════
+// CANVAS TABS
+// ═══════════════════════════════════════════════════════
+function addTab(name){
+  canvasCount++;
+  const id='canvas-'+canvasCount,isNew=!name,tabName=name||`Circuit — ${canvasCount}`;
+  const tb=document.getElementById('canvas-tabbar'),add=tb.querySelector('.tab-add');
+  const tab=document.createElement('div');
+  tab.className='ctab';tab.dataset.canvasId=id;
+  tab.innerHTML=`<span>⬡</span> <span class="tab-name" style="outline:none;min-width:30px" spellcheck="false">${tabName}</span> <span class="tab-close" onclick="closeTab(this.parentElement,event)">×</span>`;
+  tab.onclick=e=>switchCanvasTab(tab,e);
+  tab.querySelector('.tab-name').ondblclick=e=>{e.stopPropagation();makeTabEditable(tab.querySelector('.tab-name'));};
+  tb.insertBefore(tab,add);
+  createNewCanvas(id);
+  switchCanvasTab(tab);
+  if(isNew)setTimeout(()=>makeTabEditable(tab.querySelector('.tab-name')),50);
+}
+function makeTabEditable(span){
+  span.contentEditable='true';span.focus();
+  const r=document.createRange();r.selectNodeContents(span);const s=window.getSelection();s.removeAllRanges();s.addRange(r);
+  const end=()=>{span.contentEditable='false';if(!span.textContent.trim())span.textContent='Unnamed';window.getSelection().removeAllRanges();};
+  span.onblur=end;span.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();span.blur();}if(e.key==='Escape')span.blur();};
+}
+function createNewCanvas(id){
+  const wrapper=document.getElementById('canvases-wrapper');
+  const div=document.createElement('div');
+  div.className='circuit-canvas';div.id=id;
+  div.ondragover=e=>e.preventDefault();div.ondrop=dropComponent;
+  div.innerHTML=`<svg class="wire-layer" xmlns="http://www.w3.org/2000/svg"><path class="wire-preview" d="" stroke="#e8253a" stroke-width="3" stroke-dasharray="5,3" fill="none" stroke-linecap="round" pointer-events="none"/></svg>`;
+  wrapper.appendChild(div);
+  return div;
+}
+function switchCanvasTab(tab,event){
+  if(event&&event.target.classList.contains('tab-close'))return;
+  if(!tab)return;
+  if(simRunning)stopSimulation();
+  document.querySelectorAll('.ctab').forEach(t=>t.classList.remove('active'));
+  tab.classList.add('active');
+  activeCanvasId=tab.dataset.canvasId;
+  document.querySelectorAll('.circuit-canvas').forEach(c=>c.classList.remove('active'));
+  const tc=document.getElementById(activeCanvasId);
+  if(tc)tc.classList.add('active');
+  deselectAll();
+  fitToScreen();
+}
+function closeTab(tab,event){
+  event.stopPropagation();
+  const tb=document.getElementById('canvas-tabbar');
+  if(tb.querySelectorAll('.ctab').length<=1)return;
+  const targetId=tab.dataset.canvasId;
+  tab.remove();
+  const ce=document.getElementById(targetId);if(ce)ce.remove();
+  wires=wires.filter(w=>w.pathElem.closest('.circuit-canvas'));
+  const first=tb.querySelector('.ctab');if(first)switchCanvasTab(first);
+}
+
+// ═══════════════════════════════════════════════════════
+// DRAG & DROP
+// ═══════════════════════════════════════════════════════
+let dragData=null;
+function startDrag(e,name){dragData={name};e.dataTransfer.effectAllowed='copy';}
+function dropComponent(e){
+  e.preventDefault();if(!dragData)return;
+  const canvas=document.getElementById(activeCanvasId);
+  const rect=canvas.getBoundingClientRect();
+  const wx=(e.clientX-rect.left)/zoomLevel;
+  const wy=(e.clientY-rect.top)/zoomLevel;
+  addPlacedComp(dragData.name,wx-30,wy-30,activeCanvasId);
+  dragData=null;
+}
+
+// ═══════════════════════════════════════════════════════
+// COMPONENT TYPE & BODY
+// ═══════════════════════════════════════════════════════
+function getCompType(name){
+  const n=(name||'').toLowerCase();
+  const MCU=['esp32-wroom','arduino uno','rp2040'];
+  if(MCU.some(m=>n===m||n.includes(m)))return 'mcu';
+  if(n.includes('l298')||n.includes('relay'))return 'driver';
+  if(n.includes('psu')||n.includes('battery'))return 'power';
+  if(n.includes('resistor')||n.includes('capacitor')||n.includes('led')||n.includes('potentiometer'))return 'passive';
+  return 'sensor';
+}
+function getTypeBadge(type){
+  const map={mcu:'MCU',driver:'DRV',sensor:'SENS',power:'PWR',passive:'PAS'};
+  return{label:map[type]||'IC',cls:type==='sensor'?'sens':type};
+}
+function buildBodyGraphic(name,type,bw,bh){
+  const n=(name||'').toLowerCase();
+  if(type==='mcu'){
+    const sz=Math.min(bw*.7,54);
+    return`<div class="comp-body-graphic"><div class="cb-chip" style="width:${sz}px;height:${sz}px"><div class="cb-chip-dot"></div></div></div>`;
+  }
+  if(type==='driver'){
+    const iw=Math.max(bw*.7,44),ih=Math.max(bh*.45,36);
+    const lbl=n.includes('l298')?'L298N':n.includes('relay')?'RLY':'DRV';
+    return`<div class="comp-body-graphic"><div class="cb-ic" style="width:${iw}px;height:${ih}px"><span class="cb-ic-label">${lbl}</span></div></div>`;
+  }
+  if(type==='power'){return`<div class="comp-body-graphic"><div class="cb-sensor"><div class="cb-sensor-icon">⚡</div></div></div>`;}
+  if(type==='passive'){
+    const icon=n.includes('resistor')?'⬛':n.includes('capacitor')?'⬜':n.includes('led')?'💡':'◻️';
+    const sz=Math.min(bw*.6,44);
+    return`<div class="comp-body-graphic"><div class="cb-generic" style="width:${sz}px;height:${sz}px"><div class="cb-generic-icon">${icon}</div></div></div>`;
+  }
+  const emoji=n.includes('dht')?'🌡️':n.includes('mpu')||n.includes('hmc')?'🧭':n.includes('hc-sr04')||n.includes('vl53')?'📡':n.includes('mq')?'💨':n.includes('gps')?'🛰️':n.includes('rfid')?'📡':n.includes('servo')?'🦾':n.includes('buzzer')?'🔔':n.includes('lcd')?'🖥️':'🧩';
+  return`<div class="comp-body-graphic"><div class="cb-sensor"><div class="cb-sensor-icon">${emoji}</div></div></div>`;
+}
+
+// ═══════════════════════════════════════════════════════
+// ADD COMPONENT TO CANVAS
+// ═══════════════════════════════════════════════════════
+function addPlacedComp(name,x,y,canvasId){
+  const db=COMP_DB[name];if(!db)return null;
+  const type=getCompType(name),badge=getTypeBadge(type);
+  const sidePins={left:[],right:[]};
+  (db.pins||[]).forEach(p=>{
+    const side=(p.side==='right'||p.side==='bottom')?'right':'left';
+    sidePins[side].push(p);
+  });
+  sidePins.left.sort((a,b)=>(a.pos??0)-(b.pos??0));
+  sidePins.right.sort((a,b)=>(a.pos??0)-(b.pos??0));
+  const PIN_H=20,TITLE_H=26,V_PAD=16;
+  const maxPins=Math.max(sidePins.left.length,sidePins.right.length);
+  const neededH=TITLE_H+V_PAD+Math.max(maxPins*PIN_H,(type==='mcu')?100:60);
+  const finalW=Math.max(db.w||140,148);
+  const finalH=Math.max(db.h||120,neededH);
+  const bodyW=Math.max(finalW-160,50);
+  const bodyH=finalH-TITLE_H-V_PAD;
+  const renderPins=side=>(sidePins[side]||[]).map(pin=>{
+    const role=getPinRole(pin.name);
+    return`<div class="pin-item ${side}" data-role="${role}" title="${pin.name}">
+      <div class="pin-stub"></div>
+      <div class="comp-pin" data-pinid="${pin.id}" title="${pin.name}" onmousedown="startWire(event,this)"></div>
+      <div class="comp-pin-label">${pin.name}</div>
+    </div>`;
+  }).join('');
+  const titleIcon=type==='mcu'?`<i class="fa-solid fa-microchip" style="font-size:11px;color:#e8253a"></i>`:
+    type==='driver'?`<i class="fa-brands fa-connectdevelop" style="font-size:11px;color:#a16207"></i>`:
+    type==='power'?`<span style="font-size:11px">⚡</span>`:
+    type==='passive'?`<span style="font-size:11px">⬛</span>`:
+    `<i class="fa-solid fa-circle-nodes" style="font-size:11px;color:#15803d"></i>`;
+  const comp=document.createElement('div');
+  comp.className='placed-comp';
+  comp.style.cssText=`left:${Math.max(0,x)}px;top:${Math.max(0,y)}px;width:${finalW}px;height:${finalH}px`;
+  comp.dataset.name=name;comp.dataset.type=type;
+  comp.innerHTML=`<div class="pc-title"><div class="pc-title-icon">${titleIcon}</div><div class="pc-title-name">${name}</div><div class="pc-title-badge ${badge.cls}">${badge.label}</div></div>
+    <div class="comp-shell"><div class="pin-rail left">${renderPins('left')}</div><div class="comp-body">${buildBodyGraphic(name,type,bodyW,bodyH)}</div><div class="pin-rail right">${renderPins('right')}</div></div>`;
+  comp.onclick=e=>{e.stopPropagation();selectComp(comp);};
+  makeDraggable(comp);
+  document.getElementById(canvasId).appendChild(comp);
+  if(simRunning)comp.classList.add('simulating-comp');
+  showToast(`${name} added`,'📌');
+  return comp;
+}
+
+// ═══════════════════════════════════════════════════════
+// DRAG COMP
+// ═══════════════════════════════════════════════════════
+function makeDraggable(el){
+  let ox,oy,positions=[];
+  el.addEventListener('mousedown',e=>{
+    if(e.target.classList.contains('comp-pin')||currentTool!=='select')return;
+    e.preventDefault();e.stopPropagation();
+    if(!el.classList.contains('selected')){deselectAll();selectComp(el);}
+    ox=e.clientX;oy=e.clientY;
+    const selected=document.querySelectorAll('.placed-comp.selected');
+    positions=Array.from(selected).map(c=>({c,sx:c.offsetLeft,sy:c.offsetTop}));
+    const move=me=>{
+      const dx=(me.clientX-ox)/zoomLevel,dy=(me.clientY-oy)/zoomLevel;
+      positions.forEach(({c,sx,sy})=>{
+        c.style.left=(sx+dx)+'px';c.style.top=(sy+dy)+'px';
+        wires.forEach(w=>{if(c.contains(w.startPin)||c.contains(w.endPin))updateWirePath(w);});
+      });
+    };
+    const up=()=>{document.removeEventListener('mousemove',move);document.removeEventListener('mouseup',up);};
+    document.addEventListener('mousemove',move);document.addEventListener('mouseup',up);
+  });
+}
+
+// ═══════════════════════════════════════════════════════
+// SELECT / DESELECT
+// ═══════════════════════════════════════════════════════
+function deselectAll(){
+  document.querySelectorAll('.placed-comp').forEach(c=>c.classList.remove('selected'));
+  document.querySelectorAll('.static-wire').forEach(w=>w.classList.remove('selected-wire'));
+  selectedComp=null;selectedWire=null;
+  const pc=document.getElementById('props-content');
+  if(pc)pc.innerHTML='<div style="color:var(--text3);font-size:12px;padding:8px 0">Select a component or wire to edit properties.</div>';
+  const pill=document.getElementById('wire-pill');if(pill)pill.style.display='none';
+}
+function selectComp(comp){
+  deselectAll();
+  comp.classList.add('selected');
+  selectedComp=comp;
+  const name=comp.dataset.name||'';
+  document.getElementById('props-content').innerHTML=`
+    <div class="prop-group"><div class="prop-label">Component</div><input class="prop-input" value="${name}" readonly></div>
+    <div class="prop-group"><div class="prop-label">Position X</div><input class="prop-input" id="prop-x" type="number" value="${parseInt(comp.style.left)||0}" onchange="updateCompPos(this,'left')"></div>
+    <div class="prop-group"><div class="prop-label">Position Y</div><input class="prop-input" id="prop-y" type="number" value="${parseInt(comp.style.top)||0}" onchange="updateCompPos(this,'top')"></div>
+    <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border)">
+      <button class="btn-secondary" onclick="deleteSelected()">🗑 Delete Component</button>
+    </div>`;
+  const tab=document.getElementById('tab-props');if(tab)switchCodeTab(tab,'props');
+}
+function updateCompPos(input,axis){
+  if(selectedComp){
+    selectedComp.style[axis]=input.value+'px';
+    wires.forEach(w=>{if(selectedComp.contains(w.startPin)||selectedComp.contains(w.endPin))updateWirePath(w);});
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// WIRING
+// ═══════════════════════════════════════════════════════
+function startWire(e,pin){
+  if(currentTool==='wire'){
+    e.stopPropagation();e.preventDefault();
+    wireDrawing=true;
+    pin.classList.add('active-wire');
+    const canvas=document.getElementById(activeCanvasId);
+    wireStart={pin,...getPinCoords(pin,canvas)};
+  } else if(currentTool==='pen'){
+    e.stopPropagation();e.preventDefault();
+    const canvas=document.getElementById(activeCanvasId);
+    if(!penRouting){
+      penRouting=true;penStartPin=pin;penWaypoints=[getPinCoords(pin,canvas)];
+      pin.classList.add('active-wire');
+    } else if(pin!==penStartPin){
+      const ec=getPinCoords(pin,canvas);
+      penWaypoints.push(ec);
+      createPenWire(penStartPin,pin,penWaypoints);
+      cancelPen();
+    }
+  }
+}
+function cancelWire(){
+  if(wireStart&&wireStart.pin)wireStart.pin.classList.remove('active-wire');
+  wireDrawing=false;wireStart=null;
+  const c=document.getElementById(activeCanvasId);
+  if(c)c.querySelector('.wire-preview').setAttribute('d','');
+}
+function cancelPen(){
+  if(penStartPin)penStartPin.classList.remove('active-wire');
+  penRouting=false;penStartPin=null;penWaypoints=[];
+  const c=document.getElementById(activeCanvasId);
+  if(c)c.querySelector('.wire-preview').setAttribute('d','');
+}
+document.addEventListener('mousemove',e=>{
+  if(wireDrawing&&wireStart){
+    const canvas=document.getElementById(activeCanvasId);
+    const rect=canvas.getBoundingClientRect();
+    const ex=(e.clientX-rect.left)/zoomLevel,ey=(e.clientY-rect.top)/zoomLevel;
+    canvas.querySelector('.wire-preview').setAttribute('d',genPath(wireStart.x,wireStart.y,ex,ey,'orthogonal90'));
+  }
+  if(penRouting&&penWaypoints.length>0){
+    const canvas=document.getElementById(activeCanvasId);
+    const rect=canvas.getBoundingClientRect();
+    const ex=(e.clientX-rect.left)/zoomLevel,ey=(e.clientY-rect.top)/zoomLevel;
+    const all=[...penWaypoints,{x:ex,y:ey}];
+    let d='';all.forEach((p,i)=>{d+=i===0?`M ${p.x} ${p.y}`:`L ${p.x} ${p.y}`;});
+    canvas.querySelector('.wire-preview').setAttribute('d',d);
+  }
+  if(isPanning){panX=startPanX+(e.clientX-startMouseX);panY=startPanY+(e.clientY-startMouseY);applyTransform();}
+  if(mmb_panning){panX=mmb_startPanX+(e.clientX-mmb_startX);panY=mmb_startPanY+(e.clientY-mmb_startY);applyTransform();}
+  if(isSelecting){
+    const box=document.getElementById('sel-box');
+    if(box){
+      const l=Math.min(selStartX,e.clientX),t=Math.min(selStartY,e.clientY);
+      const w=Math.abs(e.clientX-selStartX),h=Math.abs(e.clientY-selStartY);
+      Object.assign(box.style,{left:l+'px',top:t+'px',width:w+'px',height:h+'px'});
+      const sr={left:l,top:t,right:l+w,bottom:t+h};
+      const canvas=document.getElementById(activeCanvasId);
+      if(canvas)canvas.querySelectorAll('.placed-comp').forEach(comp=>{
+        const cr=comp.getBoundingClientRect();
+        comp.classList.toggle('selected',!(cr.right<sr.left||cr.left>sr.right||cr.bottom<sr.top||cr.top>sr.bottom));
+      });
+    }
+  }
+});
+document.addEventListener('mouseup',e=>{
+  if(wireDrawing&&wireStart){
+    const target=e.target;
+    if(target.classList.contains('comp-pin')&&target!==wireStart.pin){
+      createWire(wireStart.pin,target);showToast('Connected','🔗');
+    }
+    cancelWire();
+  }
+  if(isPanning){isPanning=false;document.getElementById('viewport').style.cursor=currentTool==='pan'?'grab':'default';}
+  if(mmb_panning&&e.button===1){mmb_panning=false;document.getElementById('viewport').style.cursor='default';}
+  if(isSelecting){
+    isSelecting=false;
+    const box=document.getElementById('sel-box');if(box)box.remove();
+    const sel=document.querySelectorAll('.placed-comp.selected');
+    if(sel.length===1)selectComp(sel[0]);
+    else if(sel.length>1){
+      selectedComp=null;
+      document.getElementById('props-content').innerHTML=`<div style="padding:8px 0"><div style="font-size:12px;font-weight:600;margin-bottom:10px">${sel.length} components selected</div><button class="btn-secondary" onclick="deleteSelected()">🗑 Delete Selected</button></div>`;
+    }
+  }
+});
+function createWire(sp,ep){
+  if(wires.find(w=>(w.startPin===sp&&w.endPin===ep)||(w.startPin===ep&&w.endPin===sp)))return null;
+  const canvas=sp.closest('.circuit-canvas');
+  const path=document.createElementNS('http://www.w3.org/2000/svg','path');
+  let color='#2563eb';
+  if(sp.closest('[data-role="vcc"]')||ep.closest('[data-role="vcc"]'))color='#e8253a';
+  else if(sp.closest('[data-role="gnd"]')||ep.closest('[data-role="gnd"]'))color='#1a1a2e';
+  else if(sp.closest('[data-role="clk"]')||ep.closest('[data-role="clk"]'))color='#a855f7';
+  else if(sp.closest('[data-role="data"]')||ep.closest('[data-role="data"]'))color='#06b6d4';
+  else if(sp.closest('[data-role="out"]')||ep.closest('[data-role="out"]'))color='#22c55e';
+  path.setAttribute('stroke',color);path.setAttribute('stroke-width','3');path.setAttribute('fill','none');
+  path.setAttribute('stroke-linecap','round');path.setAttribute('stroke-linejoin','round');
+  path.classList.add('static-wire');
+  const wireId='wire_'+(++wireCounter);path.id=wireId;
+  const wd={id:wireId,pathElem:path,startPin:sp,endPin:ep,type:'orthogonal90',color,anim:'none',width:'3'};
+  wires.push(wd);
+  path.onclick=e=>{e.stopPropagation();selectWire(wd);};
+  canvas.querySelector('.wire-layer').appendChild(path);
+  updateWirePath(wd);
+  return wd;
+}
+function createPenWire(sp,ep,waypoints){
+  if(wires.find(w=>(w.startPin===sp&&w.endPin===ep)||(w.startPin===ep&&w.endPin===sp)))return null;
+  const canvas=sp.closest('.circuit-canvas');
+  const path=document.createElementNS('http://www.w3.org/2000/svg','path');
+  path.setAttribute('stroke','#2563eb');path.setAttribute('stroke-width','3');path.setAttribute('fill','none');
+  path.setAttribute('stroke-linecap','round');path.setAttribute('stroke-linejoin','round');
+  path.classList.add('static-wire');
+  const wireId='wire_'+(++wireCounter);path.id=wireId;
+  const wd={id:wireId,pathElem:path,startPin:sp,endPin:ep,type:'pen',waypoints:[...waypoints],color:'#2563eb',anim:'none',width:'3'};
+  wires.push(wd);
+  path.onclick=e=>{e.stopPropagation();selectWire(wd);};
+  canvas.querySelector('.wire-layer').appendChild(path);
+  updateWirePath(wd);
+  return wd;
+}
+function getPinCoords(pin,canvas){
+  const rect=canvas.getBoundingClientRect();
+  const pr=pin.getBoundingClientRect();
+  return{x:(pr.left+pr.width/2-rect.left)/zoomLevel,y:(pr.top+pr.height/2-rect.top)/zoomLevel};
+}
+function genPath(x1,y1,x2,y2,type){
+  if(type==='straight')return`M ${x1} ${y1} L ${x2} ${y2}`;
+  if(type==='curvy'){const d=Math.max(Math.abs(x1-x2)*.5,30);return`M ${x1} ${y1} C ${x1+d} ${y1},${x2-d} ${y2},${x2} ${y2}`;}
+  if(type==='orthogonal90'){
+    const dx=Math.abs(x2-x1),dy=Math.abs(y2-y1);
+    if(dx>dy){const mx=(x1+x2)/2;return`M ${x1} ${y1} L ${mx} ${y1} L ${mx} ${y2} L ${x2} ${y2}`;}
+    else{const my=(y1+y2)/2;return`M ${x1} ${y1} L ${x1} ${my} L ${x2} ${my} L ${x2} ${y2}`;}
+  }
+  const mx=(x1+x2)/2;return`M ${x1} ${y1} L ${mx} ${y1} L ${mx} ${y2} L ${x2} ${y2}`;
+}
+function updateWirePath(wire){
+  const canvas=wire.pathElem.closest('.circuit-canvas');if(!canvas)return;
+  if(wire.type==='pen'&&wire.waypoints){
+    const p1=getPinCoords(wire.startPin,canvas);
+    const p2=getPinCoords(wire.endPin,canvas);
+    wire.waypoints[0]=p1;wire.waypoints[wire.waypoints.length-1]=p2;
+    let d='';wire.waypoints.forEach((p,i)=>{d+=i===0?`M ${p.x} ${p.y}`:`L ${p.x} ${p.y}`;});
+    wire.pathElem.setAttribute('d',d);
+  } else {
+    const p1=getPinCoords(wire.startPin,canvas);
+    const p2=getPinCoords(wire.endPin,canvas);
+    wire.pathElem.setAttribute('d',genPath(p1.x,p1.y,p2.x,p2.y,wire.type));
+  }
+}
+function selectWire(wire){
+  deselectAll();
+  wire.pathElem.classList.add('selected-wire');
+  selectedWire=wire;
+  document.getElementById('props-content').innerHTML=`
+    <div class="prop-group"><div class="prop-label">Wire Color</div>
+      <select class="prop-select" onchange="updateSelectedWire('color',this.value)">
+        <option value="#e8253a" ${wire.color==='#e8253a'?'selected':''}>🔴 Red (VCC)</option>
+        <option value="#2563eb" ${wire.color==='#2563eb'?'selected':''}>🔵 Blue (Signal)</option>
+        <option value="#16a34a" ${wire.color==='#16a34a'?'selected':''}>🟢 Green (Signal)</option>
+        <option value="#1a1a2e" ${wire.color==='#1a1a2e'?'selected':''}>⚫ Black (GND)</option>
+        <option value="#7c3aed" ${wire.color==='#7c3aed'?'selected':''}>🟣 Purple (PWM)</option>
+        <option value="#fb923c" ${wire.color==='#fb923c'?'selected':''}>🟠 Orange (Data)</option>
+        <option value="#f59e0b" ${wire.color==='#f59e0b'?'selected':''}>🟡 Yellow (Power)</option>
+      </select></div>
+    <div class="prop-group"><div class="prop-label">Routing Style</div>
+      <select class="prop-select" onchange="updateSelectedWire('type',this.value)">
+        <option value="orthogonal90" ${wire.type==='orthogonal90'?'selected':''}>⧅ 90° Orthogonal</option>
+        <option value="curvy" ${wire.type==='curvy'?'selected':''}>∿ Smooth Curve</option>
+        <option value="straight" ${wire.type==='straight'?'selected':''}>— Straight</option>
+      </select></div>
+    <div class="prop-group"><div class="prop-label">Flow Animation</div>
+      <select class="prop-select" onchange="updateSelectedWire('anim',this.value)">
+        <option value="none" ${wire.anim==='none'?'selected':''}>⊘ None</option>
+        <option value="forward" ${wire.anim==='forward'?'selected':''}>→ Forward</option>
+        <option value="backward" ${wire.anim==='backward'?'selected':''}>← Backward</option>
+      </select></div>
+    <div class="prop-group"><div class="prop-label">Wire Width</div>
+      <select class="prop-select" onchange="updateSelectedWire('width',this.value)">
+        <option value="2" ${wire.width==='2'?'selected':''}>Thin (2px)</option>
+        <option value="3" ${wire.width==='3'?'selected':''}>Normal (3px)</option>
+        <option value="4" ${wire.width==='4'?'selected':''}>Thick (4px)</option>
+      </select></div>
+    <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border)">
+      <button class="btn-secondary" onclick="deleteSelected()">🗑 Delete Wire</button></div>`;
+  const tab=document.getElementById('tab-props');if(tab)switchCodeTab(tab,'props');
+  const pill=document.getElementById('wire-pill');
+  if(pill){pill.style.display='flex';document.getElementById('pill-color').value=wire.color||'#2563eb';document.getElementById('pill-width').value=wire.width||'3';}
+}
+function updateSelectedWire(key,value){
+  if(!selectedWire)return;
+  const wire=selectedWire;wire[key]=value;
+  if(key==='color'){wire.pathElem.setAttribute('stroke',value);}
+  else if(key==='type'){updateWirePath(wire);}
+  else if(key==='width'){wire.pathElem.setAttribute('stroke-width',value);}
+  else if(key==='anim'){
+    wire.pathElem.classList.remove('wanim-forward','wanim-backward');
+    if(value!=='none')wire.pathElem.classList.add('wanim-'+value);
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// DELETE
+// ═══════════════════════════════════════════════════════
+function deleteSelected(){
+  const sel=document.querySelectorAll('.placed-comp.selected');
+  if(sel.length>0){
+    sel.forEach(comp=>{
+      const del=wires.filter(w=>comp.contains(w.startPin)||comp.contains(w.endPin));
+      del.forEach(w=>w.pathElem.remove());
+      wires=wires.filter(w=>!del.includes(w));
+      comp.remove();
+    });
+    selectedComp=null;
+    document.getElementById('props-content').innerHTML='<div style="color:var(--text3);font-size:12px;padding:8px 0">Deleted.</div>';
+    showToast(sel.length>1?sel.length+' deleted':'Deleted','🗑️');
+  } else if(selectedWire){
+    selectedWire.pathElem.remove();
+    wires=wires.filter(w=>w.id!==selectedWire.id);
+    selectedWire=null;
+    document.getElementById('props-content').innerHTML='<div style="color:var(--text3);font-size:12px;padding:8px 0">Wire deleted.</div>';
+    const pill=document.getElementById('wire-pill');if(pill)pill.style.display='none';
+    showToast('Wire deleted','🗑️');
+  } else showToast('Nothing selected','⚠️');
+}
+
+// ═══════════════════════════════════════════════════════
+// ZOOM & PAN
+// ═══════════════════════════════════════════════════════
+function applyTransform(){
+  const w=document.getElementById('canvases-wrapper');
+  if(w)w.style.transform=`translate(${panX}px,${panY}px) scale(${zoomLevel})`;
+  const zi=document.getElementById('zoom-indicator');
+  if(zi)zi.textContent=Math.round(zoomLevel*100)+'%';
+}
+function doZoom(dir,cx,cy){
+  const old=zoomLevel;
+  zoomLevel=Math.min(4,Math.max(.15,zoomLevel+dir*.15));
+  if(cx!==undefined&&cy!==undefined){
+    const vr=document.getElementById('viewport').getBoundingClientRect();
+    const ox=cx-vr.left,oy=cy-vr.top;
+    panX-=ox/old-ox/zoomLevel;panY-=oy/old-oy/zoomLevel;
+  }
+  applyTransform();
+}
+function fitToScreen(){zoomLevel=1;panX=100;panY=50;applyTransform();}
+
+const vp=document.getElementById('viewport');
+vp.addEventListener('wheel',e=>{e.preventDefault();doZoom(e.deltaY<0?1:-1,e.clientX,e.clientY);},{passive:false});
+vp.addEventListener('mousedown',e=>{
+  if(e.button===1){e.preventDefault();mmb_panning=true;mmb_startX=e.clientX;mmb_startY=e.clientY;mmb_startPanX=panX;mmb_startPanY=panY;vp.style.cursor='grabbing';}
+  else if(currentTool==='pan'){isPanning=true;startMouseX=e.clientX;startMouseY=e.clientY;startPanX=panX;startPanY=panY;vp.style.cursor='grabbing';}
+  else if(currentTool==='pen'&&penRouting){
+    if(e.target.classList.contains('comp-pin'))return;
+    const canvas=document.getElementById(activeCanvasId);
+    const rect=canvas.getBoundingClientRect();
+    penWaypoints.push({x:(e.clientX-rect.left)/zoomLevel,y:(e.clientY-rect.top)/zoomLevel});
+  } else if(!e.target.closest('.placed-comp')&&!e.target.closest('.static-wire')&&!e.target.closest('#canvas-toolbar')&&!e.target.closest('#wire-pill')){
+    deselectAll();
+    if(currentTool==='select'){
+      isSelecting=true;selStartX=e.clientX;selStartY=e.clientY;
+      const box=document.createElement('div');box.id='sel-box';
+      Object.assign(box.style,{left:selStartX+'px',top:selStartY+'px',width:'0px',height:'0px'});
+      document.body.appendChild(box);
+    }
+  }
+});
+document.addEventListener('mouseup',e=>{if(e.button===1&&mmb_panning){mmb_panning=false;vp.style.cursor=currentTool==='pan'?'grab':'default';}});
+vp.addEventListener('contextmenu',e=>{if(wireDrawing||penRouting){e.preventDefault();cancelWire();cancelPen();}});
+
+document.addEventListener('keydown',e=>{
+  if(e.target.matches('input,textarea,select,[contenteditable]'))return;
+  if(e.code==='Space'&&!e.repeat){e.preventDefault();if(currentTool!=='pan'){spaceToolBefore=currentTool;currentTool='pan';vp.style.cursor='grab';}}
+  if(e.key==='Delete'||e.key==='Backspace')deleteSelected();
+  if(e.key==='Escape'){cancelWire();cancelPen();deselectAll();}
+  if(e.key==='v'||e.key==='V')setCanvasTool(null,'select');
+  if(e.key==='w'||e.key==='W')setCanvasTool(null,'wire');
+  if(e.key==='p'||e.key==='P')setCanvasTool(null,'pen');
+  if(e.key==='f'||e.key==='F')fitToScreen();
+  if(e.key==='+')doZoom(1);if(e.key==='-')doZoom(-1);
+});
+document.addEventListener('keyup',e=>{
+  if(e.code==='Space'&&spaceToolBefore!==null){const prev=spaceToolBefore;spaceToolBefore=null;setCanvasTool(null,prev);}
+});
+
+// ═══════════════════════════════════════════════════════
+// TOOLS
+// ═══════════════════════════════════════════════════════
+function setCanvasTool(btn,tool){
+  document.querySelectorAll('.canvas-tool').forEach(b=>b.classList.remove('active'));
+  if(btn)btn.classList.add('active');
+  else{const tools=['select','wire','pen','pan'];const idx=tools.indexOf(tool);const btns=document.querySelectorAll('.canvas-tool');if(btns[idx])btns[idx].classList.add('active');}
+  currentTool=tool;
+  vp.style.cursor=tool==='pan'?'grab':tool==='wire'||tool==='pen'?'crosshair':'default';
+  if(tool!=='wire')cancelWire();
+  if(tool!=='pen')cancelPen();
+}
+function setMode(btn,mode){
+  document.querySelectorAll('.mode-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  if(mode==='schematic'){document.body.classList.remove('simulate-mode');document.body.classList.add('schematic-mode');if(simRunning)stopSimulation();}
+  else{document.body.classList.remove('schematic-mode');document.body.classList.add('simulate-mode');}
+}
+
+// ═══════════════════════════════════════════════════════
+// HARDWARE CONTROLS
+// ═══════════════════════════════════════════════════════
+function changeBoard(v){currentBoard=v;document.getElementById('board-display').textContent=boardNames[v]||v;showToast(`Board: ${boardNames[v]}`,'📟');}
+function changePort(v){currentPort=v;document.getElementById('port-display').textContent=v;}
+function changeBaud(v){document.getElementById('baud-label').textContent=v;}
+function toggleConnection(){
+  isConnected=!isConnected;
+  const btn=document.getElementById('connect-btn'),dot=document.getElementById('conn-dot'),lbl=document.getElementById('conn-label');
+  if(isConnected){
+    btn.className='conn-btn connected';dot.className='sdot connected';lbl.textContent='Connected';
+    document.getElementById('serial-dot').style.background='#16a34a';
+    serialLog(`Connected to ${boardNames[currentBoard]} on ${currentPort}`,'sys');
+    showToast(`Connected on ${currentPort}`,'🟢');
+  } else {
+    if(simRunning)stopSimulation();
+    btn.className='conn-btn';dot.className='sdot';lbl.textContent='Offline';
+    document.getElementById('serial-dot').style.background='#8888aa';
+    showToast('Disconnected','⚪');
+  }
+}
+function verifyCode(){
+  const code=document.getElementById('code-input').value;
+  if(!code.trim()){showToast('Write code first','⚠️');return;}
+  showToast('Verifying…','⏳');
+  setTimeout(()=>{
+    const btn=document.getElementById('verify-btn');
+    btn.classList.add('verified');btn.textContent='✓ Verified';
+    logOutput(`[OK] Sketch uses ${code.length} bytes\n[OK] Syntax check passed`,'ok');
+    showToast('Verified ✓','✅');
+  },600);
+}
+
+// ═══════════════════════════════════════════════════════
+// SIMULATION
+// ═══════════════════════════════════════════════════════
+function toggleSimulation(){simRunning?stopSimulation():startSimulation();}
+function startSimulation(){
+  simRunning=true;
+  const btn=document.getElementById('run-stop-btn');
+  btn.className='st-run';
+  btn.innerHTML=`<div class="run-spinner"></div><span id="run-label">Stop</span>`;
+  const conn=document.getElementById('connect-btn');
+  conn.className='conn-btn running';
+  document.getElementById('conn-dot').className='sdot running';
+  document.getElementById('conn-label').textContent='Running';
+  document.getElementById('sim-status-bar').classList.add('visible');
+  document.getElementById('serial-dot').style.background='#4ade80';
+  const canvas=document.getElementById(activeCanvasId);
+  if(canvas){canvas.classList.add('simulating');canvas.querySelectorAll('.placed-comp').forEach(c=>c.classList.add('simulating-comp'));}
+  wires.forEach(w=>{if(w.anim==='none'){w.pathElem.classList.add('wanim-forward');}});
+  simElapsed=0;
+  simTimer=setInterval(()=>{simElapsed++;const st=document.getElementById('sim-text');if(st)st.textContent=`SIMULATING — ${simElapsed}s`;runSimStep();},1000);
+  const code=document.getElementById('code-input').value;
+  serialLog(`--- Simulation started (${boardNames[currentBoard]}) ---`,'sys');
+  if(code.includes('Serial.begin')){const baud=code.match(/Serial\.begin\((\d+)\)/)?.[1]||'9600';serialLog(`Serial initialized at ${baud} baud`,'sys');}
+  if(code.includes('"Redcanvas ready!"'))setTimeout(()=>serialLog('Redcanvas ready!'),200);
+  logOutput(`[${ts()}] Simulation started\n[${ts()}] Uploading to ${boardNames[currentBoard]}…\n[${ts()}] Upload complete. Running…`,'ok');
+  
+  // Add visual output container if needed
+  let voGrid=document.getElementById('vo-grid');
+  if(!voGrid){
+    voGrid=document.createElement('div');
+    voGrid.id='vo-grid';
+    voGrid.className='vo-grid';
+    const logContainer=document.getElementById('output-log').parentNode;
+    logContainer.insertBefore(voGrid, document.getElementById('output-log'));
+  }
+  voGrid.innerHTML='';
+  if(canvas){
+    const comps=Array.from(canvas.querySelectorAll('.placed-comp')).map(c=>c.dataset.name||'');
+    if(comps.includes('LED')||code.includes('digitalWrite')) voGrid.innerHTML+=`<div class="vo-widget"><div class="vo-title">LED</div><div class="vo-led" id="vo-led"></div></div>`;
+    if(comps.some(n=>n.includes('Motor'))||code.includes('analogWrite')) voGrid.innerHTML+=`<div class="vo-widget"><div class="vo-title">DC Motor</div><div class="vo-motor" id="vo-motor"><div class="vo-motor-inner"></div></div></div>`;
+    if(comps.some(n=>n.includes('Servo'))||code.includes('Servo')) voGrid.innerHTML+=`<div class="vo-widget"><div class="vo-title">Servo</div><div class="vo-servo-base"><div class="vo-servo-arm" id="vo-servo"></div></div></div>`;
+    if(comps.includes('Oscilloscope')||code.includes('analogRead')||code.includes('analogWrite')) voGrid.innerHTML+=`<div class="vo-widget" style="grid-column:span 2"><div class="vo-title">Oscilloscope (CH1)</div><div class="vo-scope"><svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 140 40"><path class="vo-scope-line" d="M0,20 Q10,0 20,20 T40,20 T60,20 T80,20 T100,20 T120,20 T140,20"/></svg></div></div>`;
+    if(comps.includes('Multimeter')) voGrid.innerHTML+=`<div class="vo-widget"><div class="vo-title">Multimeter</div><div class="vo-multi" id="vo-multi">0.00 V</div></div>`;
+    if(comps.some(n=>n.includes('DHT')||n.includes('LM35')||n.includes('Temp'))) voGrid.innerHTML+=`<div class="vo-widget"><div class="vo-title">Sensor (Temp)</div><div class="vo-temp"><span class="vo-temp-icon">🌡️</span><span id="vo-temp">24.0°C</span></div></div>`;
+  }
+  
+  switchCodeTab(document.getElementById('tab-output'),'output');
+}
+function stopSimulation(){
+  simRunning=false;clearInterval(simTimer);simTimer=null;
+  const btn=document.getElementById('run-stop-btn');
+  btn.className='st-idle';
+  btn.innerHTML=`<svg viewBox="0 0 16 16" fill="currentColor" width="12" height="12"><polygon points="4,2 14,8 4,14"/></svg><span>Run</span>`;
+  document.getElementById('sim-status-bar').classList.remove('visible');
+  const conn=document.getElementById('connect-btn');
+  if(isConnected){conn.className='conn-btn connected';document.getElementById('conn-dot').className='sdot connected';document.getElementById('conn-label').textContent='Connected';}
+  else{conn.className='conn-btn';document.getElementById('conn-dot').className='sdot';document.getElementById('conn-label').textContent='Offline';}
+  document.getElementById('serial-dot').style.background=isConnected?'#16a34a':'#8888aa';
+  const canvas=document.getElementById(activeCanvasId);
+  if(canvas){canvas.classList.remove('simulating');canvas.querySelectorAll('.placed-comp').forEach(c=>c.classList.remove('simulating-comp'));}
+  wires.forEach(w=>w.pathElem.classList.remove('wanim-forward','wanim-backward'));
+  serialLog(`--- Simulation stopped (${simElapsed}s) ---`,'sys');
+  logOutput(`[${ts()}] Simulation stopped after ${simElapsed}s`,'');
+  showToast('Simulation stopped','■');
+}
+function runSimStep(){
+  const code=document.getElementById('code-input').value;
+  const lines=[];
+  const matches=code.matchAll(/Serial\.println\(([^)]+)\)/g);
+  for(const m of matches){
+    let val=m[1].trim();
+    if(val.startsWith('"')&&val.endsWith('"'))val=val.slice(1,-1);
+    else if(val==='val'||val.startsWith('analog')){val=Math.floor(Math.random()*1023);}
+    else if(val.includes('RPM')||val.includes('rpm')){val=`Motor running at ${Math.floor(130+Math.random()*40)} RPM`;}
+    lines.push(val);
+  }
+  if(!lines.length){if(code.includes('digitalWrite')){lines.push(simElapsed%2===0?'HIGH':'LOW');}else lines.push(`tick ${simElapsed}`);}
+  lines.forEach(l=>serialLog(String(l)));
+  if(code.includes('digitalWrite')){
+    document.querySelectorAll('.placed-comp[data-name="LED"]').forEach(led=>{
+      const body=led.querySelector('.cb-generic-icon');if(body)body.textContent=simElapsed%2===0?'💡':'⚫';
+    });
+  }
+
+  // Update visual widgets dynamically
+  const mod2=simElapsed%2===0;
+  const voLed=document.getElementById('vo-led');if(voLed)voLed.className='vo-led'+(mod2?' on':'');
+  const voMotor=document.getElementById('vo-motor');if(voMotor)voMotor.className='vo-motor'+(code.includes('analogWrite')||code.includes('digitalWrite')?' spin':'');
+  const voServo=document.getElementById('vo-servo');if(voServo)voServo.style.transform=`rotate(${Math.sin(simElapsed)*60}deg)`;
+  const voMulti=document.getElementById('vo-multi');if(voMulti)voMulti.textContent=(Math.random()*5).toFixed(2)+' V';
+  const voTemp=document.getElementById('vo-temp');if(voTemp)voTemp.textContent=(20+Math.random()*15).toFixed(1)+'°C';
+  const scoPath=document.querySelector('.vo-scope-line');
+  if(scoPath){const y1=5+Math.random()*30;const y2=5+Math.random()*30;scoPath.setAttribute('d',`M0,20 Q10,${y1} 20,20 T40,20 T60,${y2} 80,20 T100,20 T120,20 T140,20`);}
+}
+function serialLog(msg,cls=''){
+  const out=document.getElementById('serial-output');if(!out)return;
+  const line=document.createElement('div');
+  line.className='serial-line'+(cls?' '+cls:'');
+  line.textContent=`[${ts()}] ${msg}`;
+  out.appendChild(line);out.scrollTop=out.scrollHeight;
+}
+function clearSerial(){document.getElementById('serial-output').innerHTML='';}
+function sendSerial(){
+  const input=document.getElementById('serial-send-input');if(!input.value.trim())return;
+  serialLog(`> ${input.value}`,'ok');input.value='';
+}
+function logOutput(msg,cls){
+  const log=document.getElementById('output-log');if(!log)return;
+  const div=document.createElement('div');
+  div.style.cssText=`padding:2px 0;color:${cls==='ok'?'#16a34a':cls==='err'?'#dc2626':'#4a5568'};line-height:1.6;`;
+  div.textContent=msg;log.insertBefore(div,log.firstChild);
+}
+function ts(){const d=new Date();return`${d.getHours().toString().padStart(2,'0')}:${d.getMinutes().toString().padStart(2,'0')}:${d.getSeconds().toString().padStart(2,'0')}`;}
+
+// ═══════════════════════════════════════════════════════
+// CODE EDITOR
+// ═══════════════════════════════════════════════════════
+function updateHighlight(){
+  const input=document.getElementById('code-input'),hl=document.getElementById('code-highlight');
+  if(!input||!hl||!window.Prism)return;
+  let code=input.value;if(code[code.length-1]==='\n')code+=' ';
+  hl.innerHTML=Prism.highlight(code,Prism.languages.cpp,'cpp');
+}
+function updateLineCount(ta){
+  const d=document.getElementById('line-count-display');if(!d)return;
+  const n=ta.value.split('\n').length;d.textContent=n+(n===1?' line':' lines');
+}
+function syncScroll(ta){const pre=document.getElementById('code-highlight').parentElement;pre.scrollTop=ta.scrollTop;pre.scrollLeft=ta.scrollLeft;}
+function handleCodeTab(e){
+  if(e.key==='Tab'){
+    e.preventDefault();const s=e.target.selectionStart,en=e.target.selectionEnd;
+    e.target.value=e.target.value.substring(0,s)+'  '+e.target.value.substring(en);
+    e.target.selectionStart=e.target.selectionEnd=s+2;updateHighlight();
+  }
+}
+function loadCodeDemo(demo){
+  const demos={
+    blink:`void setup() {\n  pinMode(2, OUTPUT);\n  Serial.begin(9600);\n}\n\nvoid loop() {\n  digitalWrite(2, HIGH);\n  Serial.println("LED ON");\n  delay(500);\n  digitalWrite(2, LOW);\n  Serial.println("LED OFF");\n  delay(500);\n}`,
+    servo:`#include <Servo.h>\n\nServo myservo;\n\nvoid setup() {\n  myservo.attach(9);\n  Serial.begin(9600);\n}\n\nvoid loop() {\n  for (int pos = 0; pos <= 180; pos++) {\n    myservo.write(pos);\n    Serial.println(pos);\n    delay(15);\n  }\n}`,
+    analog:`void setup() {\n  Serial.begin(9600);\n}\n\nvoid loop() {\n  int val = analogRead(A0);\n  Serial.println(val);\n  delay(100);\n}`
+  };
+  const input=document.getElementById('code-input');
+  if(demos[demo]){input.value=demos[demo];updateHighlight();updateLineCount(input);showToast(`Loaded ${demo} demo`,'📄');}
+}
+
+// ═══════════════════════════════════════════════════════
+// UI TABS
+// ═══════════════════════════════════════════════════════
+function switchCodeTab(tab,tabId){
+  document.querySelectorAll('.code-tab').forEach(t=>t.classList.remove('active'));
+  if(tab)tab.classList.add('active');
+  document.querySelectorAll('.editor-panel').forEach(p=>p.classList.remove('active'));
+  const p=document.getElementById('panel-'+tabId);if(p)p.classList.add('active');
+}
+function switchSidebar(tab,panel){
+  document.querySelectorAll('.stab').forEach(t=>t.classList.remove('active'));
+  tab.classList.add('active');
+  document.querySelectorAll('.spanel').forEach(p=>p.classList.remove('active'));
+  const pe=document.getElementById('panel-'+panel);if(pe)pe.classList.add('active');
+  if(panel==='questions')renderQList();
+  if(panel==='description')renderDescPanel();
+  if(panel==='solutions')renderLeaderboard();
+  if(panel==='submissions')renderSubmissionsPanel();
+}
+function togglePanel(id){
+  const p=document.getElementById(id);p.classList.toggle('collapsed');
+  setTimeout(()=>wires.forEach(updateWirePath),300);
+}
+
+// ═══════════════════════════════════════════════════════
+// RESIZERS
+// ═══════════════════════════════════════════════════════
+function setupResizers(){
+  function makeR(rId,target,side){
+    const r=document.getElementById(rId);let d=false;
+    r.addEventListener('mousedown',()=>{d=true;r.classList.add('dragging');document.body.style.cursor='col-resize';});
+    document.addEventListener('mousemove',e=>{
+      if(!d)return;
+      if(side==='left')target.style.width=Math.min(600,Math.max(200,e.clientX))+'px';
+      else target.style.width=Math.min(600,Math.max(200,document.body.offsetWidth-e.clientX))+'px';
+      wires.forEach(updateWirePath);
+    });
+    document.addEventListener('mouseup',()=>{if(d){d=false;r.classList.remove('dragging');document.body.style.cursor='';}});
+  }
+  makeR('pane-resizer',document.getElementById('left-sidebar'),'left');
+  makeR('rpane-resizer',document.getElementById('right-sidebar'),'right');
+}
+
+// ═══════════════════════════════════════════════════════
+// DEMO CANVAS
+// ═══════════════════════════════════════════════════════
+function populateDemoCanvas(canvasId){
+  const esp=addPlacedComp('ESP32-WROOM',100,100,canvasId);
+  const l298n=addPlacedComp('L298N',500,200,canvasId);
+  const psu=addPlacedComp('12V PSU',500,400,canvasId);
+  setTimeout(()=>{
+    const canvas=document.getElementById(canvasId);if(!canvas)return;
+    const fp=(comp,pid)=>comp?comp.querySelector(`.comp-pin[data-pinid="${pid}"]`):null;
+    if(esp&&l298n){
+      const w1=createWire(fp(esp,'io18'),fp(l298n,'ena'));
+      const w2=createWire(fp(esp,'io19'),fp(l298n,'in1'));
+      const w3=createWire(fp(esp,'io22'),fp(l298n,'in2'));
+      if(w1){w1.color='#7c3aed';w1.anim='forward';w1.pathElem.setAttribute('stroke','#7c3aed');w1.pathElem.classList.add('wanim-forward');}
+      if(w2){w2.anim='forward';w2.pathElem.classList.add('wanim-forward');}
+      if(w3){w3.anim='forward';w3.pathElem.classList.add('wanim-forward');}
+    }
+    if(psu&&l298n){
+      const w4=createWire(fp(psu,'vcc'),fp(l298n,'12v'));
+      const w5=createWire(fp(psu,'gnd'),fp(l298n,'gnd'));
+      if(w4){w4.color='#e8253a';w4.pathElem.setAttribute('stroke','#e8253a');}
+      if(w5){w5.color='#1a1a2e';w5.pathElem.setAttribute('stroke','#1a1a2e');}
+    }
+  },150);
+}
+
+// ═══════════════════════════════════════════════════════
+// QUESTIONS & DESCRIPTION
+// ═══════════════════════════════════════════════════════
+function getQ(id){return questions.find(q=>q.id===id);}
+function cap(s){return s.charAt(0).toUpperCase()+s.slice(1);}
+function loadQuestion(id){
+  activeQId=id;
+  const q=getQ(id);if(!q)return;
+  document.getElementById('code-input').value=q.code||'';
+  updateHighlight();
+  const ci=document.getElementById('code-input');if(ci)updateLineCount(ci);
+  const dc={easy:'#22c55e',medium:'#f59e0b',hard:'#ef4444'}[q.difficulty]||'#f59e0b';
+  document.getElementById('prob-badge-text').textContent=`#${q.id} · ${q.title}`;
+  document.getElementById('problem-badge').querySelector('div').style.background=dc;
+  renderDescPanel();renderLeaderboard();renderSubmissionsPanel();
+}
+function renderQList(filter=''){
+  const el=document.getElementById('q-list');el.innerHTML='';
+  questions.filter(q=>!filter||q.title.toLowerCase().includes(filter.toLowerCase())||String(q.id).includes(filter)).forEach(q=>{
+    const div=document.createElement('div');
+    div.className='q-item'+(q.id===activeQId?' active':'');
+    const tags=q.tags.slice(0,2).map(t=>`<span class="qtag topic">${t}</span>`).join('');
+    div.innerHTML=`<div class="q-num">#${q.id}</div><div class="q-title">${q.title}</div><div class="q-tags"><span class="qtag ${q.difficulty}">${cap(q.difficulty)}</span>${tags}</div>`;
+    div.onclick=()=>{loadQuestion(q.id);renderQList(filter);switchSidebar(document.querySelectorAll('.stab')[2],'description');};
+    el.appendChild(div);
+  });
+}
+function filterQuestions(v){renderQList(v);}
+function renderDescPanel(){
+  const q=getQ(activeQId);if(!q)return;
+  const tags=q.tags.map(t=>`<span class="badge tag">${t}</span>`).join('');
+  const reqs=q.reqs?q.reqs.map(r=>`<li>${r}</li>`).join(''):'';
+  document.getElementById('desc-content').innerHTML=`
+    <div class="prob-header">
+      <div class="prob-number">#${q.id}</div>
+      <div class="prob-title">${q.title}</div>
+      <div class="prob-meta"><span class="badge ${q.difficulty}">${cap(q.difficulty)}</span>${tags}</div>
+    </div>
+    <div class="prob-section"><p>${q.desc||'No description'}</p></div>
+    ${reqs?`<div class="prob-section"><h4>Circuit Requirements</h4><ul>${reqs}</ul></div>`:''}
+    <div class="prob-section"><h4>Example</h4>
+      <div class="ex-box"><div class="lbl">Input</div><code>${(q.exIn||'').replace(/\n/g,'<br>')}</code></div>
+      <div class="ex-box"><div class="lbl">Expected Output</div><code>${(q.exOut||'').replace(/\n/g,'<br>')}</code></div>
+    </div>`;
+}
+
+// ═══════════════════════════════════════════════════════
+// LEADERBOARD (fully live, computed from submissions)
+// ═══════════════════════════════════════════════════════
+function computeLeaderboard(qId){
+  // Per user: best AC score for this question
+  const byUser={};
+  submissions.filter(s=>s.qId===qId&&s.status==='AC').forEach(s=>{
+    if(!byUser[s.userId]||s.score>byUser[s.userId].score){
+      byUser[s.userId]=s;
+    }
+  });
+  const entries=Object.values(byUser).sort((a,b)=>b.score-a.score);
+  return entries;
+}
+function computeGlobalLeaderboard(){
+  // Per user: sum of best AC score across all questions
+  const byUser={};
+  compUsers.filter(u=>u.role==='participant').forEach(u=>{
+    byUser[u.id]={userId:u.id,name:u.name,totalScore:0,solvedCount:0,lastTime:0};
+  });
+  questions.forEach(q=>{
+    const lb=computeLeaderboard(q.id);
+    lb.forEach(entry=>{
+      if(!byUser[entry.userId])byUser[entry.userId]={userId:entry.userId,name:entry.user,totalScore:0,solvedCount:0,lastTime:0};
+      byUser[entry.userId].totalScore+=entry.score;
+      byUser[entry.userId].solvedCount++;
+      byUser[entry.userId].lastTime=Math.max(byUser[entry.userId].lastTime,entry.time||0);
+    });
+  });
+  return Object.values(byUser).filter(e=>e.solvedCount>0).sort((a,b)=>b.totalScore-a.totalScore||b.solvedCount-a.solvedCount);
+}
+function renderLeaderboard(){
+  const entries=computeLeaderboard(activeQId);
+  const el=document.getElementById('solutions-list');
+  const q=getQ(activeQId);
+  const rkCls={0:'r1',1:'r2',2:'r3'};
+  const rkIcon={0:'🥇',1:'🥈',2:'🥉'};
+  let html=`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+    <div style="font-size:11px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.8px">Leaderboard — #${activeQId}</div>
+    <div style="font-size:10px;color:var(--text3)">${entries.length} solver${entries.length!==1?'s':''}</div>
+  </div>`;
+  if(!entries.length){
+    html+=`<div style="padding:20px;text-align:center;color:var(--text3);font-size:12px">No accepted solutions yet.<br>Be the first to solve it! 🚀</div>`;
+  } else {
+    entries.forEach((e,i)=>{
+      const isMe=currentUser&&e.userId===currentUser.id;
+      const initials=e.user.split(' ').map(n=>n[0]).join('').substring(0,2).toUpperCase();
+      html+=`<div class="lb-item${isMe?' lb-self':''}">
+        <div class="lb-rank ${rkCls[i]||''}">${i<3?rkIcon[i]:i+1}</div>
+        <div class="lb-av" style="${isMe?'background:rgba(232,37,58,.1);color:#e8253a;font-weight:800':''}">${initials}</div>
+        <div class="lb-info">
+          <div class="lb-name">${e.user}${isMe?' <span style="font-size:9px;color:#e8253a">(you)</span>':''}</div>
+          <div class="lb-meta"><span>${e.lang||'C++'}</span></div>
+        </div>
+        <div class="lb-stat">
+          <div class="lb-score">${e.score}pts</div>
+          <div class="lb-time">${e.ago}</div>
+        </div>
+      </div>`;
+    });
+  }
+  el.innerHTML=html;
+}
+
+// ═══════════════════════════════════════════════════════
+// SUBMISSIONS (user's own, filtered to active question)
+// ═══════════════════════════════════════════════════════
+function renderSubmissionsPanel(){
+  const userId=currentUser?.id;
+  let qSubs;
+  if(userId){
+    qSubs=submissions.filter(s=>s.qId===activeQId&&s.userId===userId);
+  } else {
+    qSubs=submissions.filter(s=>s.qId===activeQId);
+  }
+  const sm={AC:'sub-ac',WA:'sub-wa',TLE:'sub-tle',WAITING:'sub-wait'};
+  const lbl={AC:'Accepted ✓',WA:'Wrong Answer',TLE:'Time Limit Exceeded',WAITING:'Judging…'};
+  let html='';
+  if(!userId){html=`<div style="padding:10px 0;color:var(--text3);font-size:12px;text-align:center">Log in to view your submissions.</div>`;}
+  else if(!qSubs.length){html=`<div style="padding:10px 0;color:var(--text3);font-size:12px">No submissions yet for this problem.</div>`;}
+  else {
+    html=`<div style="font-size:11px;color:var(--text3);margin-bottom:10px">Your submissions for #${activeQId}</div>`;
+    qSubs.forEach(s=>{
+      html+=`<div class="sub-item">
+        <span class="sub-st ${sm[s.status]||'sub-wait'}">${s.status}</span>
+        <span style="flex:1">${lbl[s.status]||s.status}</span>
+        <span style="color:#7c3aed;font-size:11px;font-weight:700">${s.score}pts</span>
+        <span style="font-size:10px;color:var(--text3);font-family:'DM Mono',monospace">${s.ago}</span>
+      </div>`;
+    });
+  }
+  document.getElementById('submissions-list').innerHTML=html;
+}
+
+// ═══════════════════════════════════════════════════════
+// SUBMIT SOLUTION
+// ═══════════════════════════════════════════════════════
+function submitSolution(){
+  if(!currentUser){showToast('Please log in first','⚠️');return;}
+  if(!activeQId){showToast('Select a problem','⚠️');return;}
+  const code=document.getElementById('code-input').value;
+  if(!code.trim()){showToast('Write some code first!','⚠️');return;}
+  showToast(`Submitting #${activeQId}…`,'☁️');
+  const s={
+    id:subIdCounter++,userId:currentUser.id,user:currentUser.name,
+    qId:activeQId,status:'WAITING',score:0,lang:'C++',ago:'just now',
+    time:Date.now(),code:code,
+    circuitStr:document.getElementById('canvases-wrapper').innerHTML
+  };
+  submissions.unshift(s);
+  renderSubmissionsPanel();
+  switchSidebar(document.querySelectorAll('.stab')[4],'submissions');
+  // Auto-judge after 2.5s
+  setTimeout(()=>{
+    const q=getQ(activeQId);
+    const hasSetup=code.includes('setup')&&code.includes('loop');
+    const hasSerial=code.includes('Serial');
+    const pass=hasSetup&&code.length>80;
+    s.status=pass?'AC':'WA';
+    s.score=pass?Math.floor(70+Math.random()*30):Math.floor(20+Math.random()*50);
+    renderSubmissionsPanel();
+    renderLeaderboard();
+    renderAdminDashboard();
+    renderAdminJudgement();
+    showToast(pass?`Accepted! +${s.score}pts 🎉`:`Wrong Answer (${s.score}pts)`,pass?'🏆':'❌');
+  },2500);
+}
+function clearCanvas(){
+  const canvas=document.getElementById(activeCanvasId);if(!canvas)return;
+  canvas.querySelectorAll('.placed-comp').forEach(c=>c.remove());
+  const wl=canvas.querySelector('.wire-layer');
+  if(wl)wl.querySelectorAll('path:not(.wire-preview)').forEach(p=>p.remove());
+  wires=wires.filter(w=>w.pathElem.isConnected);
+  selectedComp=null;selectedWire=null;
+  showToast('Canvas cleared','🗑️');
+}
+
+// ═══════════════════════════════════════════════════════
+// ADMIN PANEL
+// ═══════════════════════════════════════════════════════
+function openAdmin(){
+  if(!currentUser||currentUser.role!=='admin'){showToast('Admin access required','🔒');return;}
+  document.getElementById('admin-overlay').classList.add('open');
+  renderAdminDashboard();renderAdminQuestions();
+}
+function closeAdmin(){document.getElementById('admin-overlay').classList.remove('open');}
+function adminOverlayClick(e){if(e.target.id==='admin-overlay')closeAdmin();}
+
+function switchAdminTab(navItem,tabId){
+  document.querySelectorAll('.admin-nav-item').forEach(i=>i.classList.remove('active'));
+  navItem.classList.add('active');
+  document.querySelectorAll('.admin-section').forEach(s=>s.classList.remove('active'));
+  const s=document.getElementById('admin-'+tabId);if(s)s.classList.add('active');
+  if(tabId==='questions')renderAdminQuestions();
+  if(tabId==='users')renderAdminUsers();
+  if(tabId==='judgement')renderAdminJudgement();
+  if(tabId==='leaderboard')renderAdminGlobalLeaderboard();
+  if(tabId==='dashboard')renderAdminDashboard();
+}
+function switchAdminTabById(tabId){
+  const items=document.querySelectorAll('.admin-nav-item');
+  const map={'dashboard':0,'questions':1,'edit-q':2,'users':3,'judgement':4,'leaderboard':5};
+  const idx=map[tabId];
+  if(idx!==undefined&&items[idx])switchAdminTab(items[idx],tabId);
+}
+
+function renderAdminDashboard(){
+  document.getElementById('stat-q').textContent=questions.length;
+  document.getElementById('stat-sub').textContent=submissions.length;
+  document.getElementById('stat-ac').textContent=submissions.filter(s=>s.status==='AC').length;
+  // Recent subs
+  const recentEl=document.getElementById('dash-recent-subs');
+  if(!recentEl)return;
+  const sm={AC:'sub-ac',WA:'sub-wa',TLE:'sub-tle',WAITING:'sub-wait'};
+  recentEl.innerHTML=submissions.slice(0,5).map(s=>{
+    const q=getQ(s.qId);
+    return`<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--border);font-size:12px">
+      <span class="sub-st ${sm[s.status]||'sub-wait'}" style="min-width:50px;text-align:center">${s.status}</span>
+      <span style="flex:1;color:var(--text)">${s.user}</span>
+      <span style="color:var(--text3)">#${s.qId} ${q?.title?.substring(0,20)||'?'}…</span>
+      <span style="color:#7c3aed;font-weight:700">${s.score}pts</span>
+      <span style="color:var(--text3);font-size:10px">${s.ago}</span>
+    </div>`;
+  }).join('');
+}
+
+function renderAdminQuestions(){
+  document.getElementById('admin-q-list').innerHTML=questions.map(q=>`
+    <div class="admin-q-item" onclick="editQuestion(${q.id})">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+        <span style="font-weight:700;color:var(--text)">#${q.id}</span>
+        <span class="badge ${q.difficulty}">${cap(q.difficulty)}</span>
+        <span style="flex:1;font-weight:600;color:var(--text)">${q.title}</span>
+        <button onclick="deleteQuestion(event,${q.id})" style="border:none;background:transparent;cursor:pointer;color:#e8253a;font-size:11px;padding:2px 6px;border-radius:4px;border:1px solid #fca5a5" onmouseenter="this.style.background='#fee2e2'" onmouseleave="this.style.background='transparent'">Delete</button>
+      </div>
+      <div style="font-size:11px;color:var(--text3)">${q.tags.join(' · ')} · ${submissions.filter(s=>s.qId===q.id).length} submissions</div>
+    </div>`).join('');
+}
+function newQuestion(){
+  editingQId=null;
+  document.getElementById('edit-q-title').textContent='New Question';
+  ['eq-num','eq-title','eq-tags','eq-desc','eq-reqs','eq-ex-in','eq-ex-out','eq-code'].forEach(id=>{document.getElementById(id).value='';});
+  document.getElementById('eq-diff').value='medium';
+  switchAdminTabById('edit-q');
+}
+function editQuestion(qId){
+  editingQId=qId;const q=getQ(qId);if(!q)return;
+  document.getElementById('edit-q-title').textContent=`Edit #${q.id}`;
+  document.getElementById('eq-num').value=q.id;
+  document.getElementById('eq-title').value=q.title;
+  document.getElementById('eq-tags').value=q.tags.join(', ');
+  document.getElementById('eq-diff').value=q.difficulty;
+  document.getElementById('eq-desc').value=q.desc;
+  document.getElementById('eq-reqs').value=(q.reqs||[]).join('\n');
+  document.getElementById('eq-ex-in').value=q.exIn||'';
+  document.getElementById('eq-ex-out').value=q.exOut||'';
+  document.getElementById('eq-code').value=q.code||'';
+  switchAdminTabById('edit-q');
+}
+function saveQuestion(){
+  const qNum=parseInt(document.getElementById('eq-num').value);
+  const title=document.getElementById('eq-title').value.trim();
+  if(!qNum||!title){showToast('Number and title are required','⚠️');return;}
+  const tags=document.getElementById('eq-tags').value.split(',').map(t=>t.trim()).filter(t=>t);
+  const difficulty=document.getElementById('eq-diff').value;
+  const desc=document.getElementById('eq-desc').value;
+  const reqs=document.getElementById('eq-reqs').value.split('\n').map(r=>r.trim()).filter(r=>r);
+  const exIn=document.getElementById('eq-ex-in').value;
+  const exOut=document.getElementById('eq-ex-out').value;
+  const code=document.getElementById('eq-code').value;
+  if(editingQId){
+    const idx=questions.findIndex(q=>q.id===editingQId);
+    if(idx>=0)questions[idx]={id:editingQId,title,difficulty,tags,desc,reqs,exIn,exOut,code};
+    showToast('Question updated','💾');
+  } else {
+    if(questions.find(q=>q.id===qNum)){showToast('Question number already exists','⚠️');return;}
+    questions.push({id:qNum,title,difficulty,tags,desc,reqs,exIn,exOut,code});
+    showToast('Question created','🆕');
+  }
+  renderAdminQuestions();renderQList();renderAdminDashboard();
+  switchAdminTabById('questions');
+}
+function deleteQuestion(e,qId){
+  e.stopPropagation();
+  showConfirm('Delete Question',`Delete question #${qId}? This will also remove all its submissions.`,'Delete',()=>{
+    questions=questions.filter(q=>q.id!==qId);
+    submissions=submissions.filter(s=>s.qId!==qId);
+    renderAdminQuestions();renderQList();renderAdminDashboard();
+    showToast('Question deleted','🗑️');
+  });
+}
+function filterAdminQ(q){
+  document.getElementById('admin-q-list').innerHTML=questions.filter(x=>x.title.toLowerCase().includes(q.toLowerCase())||String(x.id).includes(q)).map(x=>`
+    <div class="admin-q-item" onclick="editQuestion(${x.id})">
+      <div style="font-weight:600;color:var(--text)">#${x.id} — ${x.title}</div>
+      <div style="font-size:11px;color:var(--text3);margin-top:4px">${x.difficulty.toUpperCase()} · ${x.tags.join(', ')}</div>
+    </div>`).join('');
+}
+
+// ── USER MANAGEMENT ──
+function renderAdminUsers(){
+  const tbody=document.getElementById('admin-u-list');
+  tbody.innerHTML=compUsers.map(u=>{
+    const userSubs=submissions.filter(s=>s.userId===u.id);
+    const bestScore=Math.max(0,...userSubs.filter(s=>s.status==='AC').map(s=>s.score));
+    const isMe=currentUser&&u.id===currentUser.id;
+    return`<tr>
+      <td style="font-family:'DM Mono',monospace;font-size:11px">${u.id}</td>
+      <td class="name-cell">${u.name}${u.role==='admin'?'<span class="user-badge-admin">ADMIN</span>':''}${isMe?'<span class="user-badge-me">YOU</span>':''}</td>
+      <td style="text-transform:capitalize">${u.role}</td>
+      <td>${userSubs.length}</td>
+      <td style="font-weight:700;color:${bestScore>0?'#16a34a':'var(--text3)'}">${bestScore>0?bestScore+'pts':'—'}</td>
+      <td style="text-align:right">
+        ${u.id!=='admin'&&!isMe?`<button onclick="deleteUser('${u.id}')" style="border:1px solid #fca5a5;background:white;padding:3px 10px;border-radius:4px;font-size:11px;cursor:pointer;color:#e8253a" onmouseenter="this.style.background='#fee2e2'" onmouseleave="this.style.background='white'">Remove</button>`:'<span style="color:var(--text3);font-size:11px">—</span>'}
+      </td>
+    </tr>`;
+  }).join('');
+}
+function addUser(){
+  const id=document.getElementById('new-user-id').value.trim();
+  const name=document.getElementById('new-user-name').value.trim();
+  const pass=document.getElementById('new-user-pass').value.trim();
+  if(!id||!name){showToast('ID and name required','⚠️');return;}
+  if(compUsers.find(u=>u.id===id)){showToast('ID already exists','⚠️');return;}
+  compUsers.push({id,name,password:pass||id,role:'participant'});
+  document.getElementById('new-user-id').value='';document.getElementById('new-user-name').value='';document.getElementById('new-user-pass').value='';
+  renderAdminUsers();showToast(`User "${name}" added`,'✓');
+}
+function deleteUser(id){
+  if(id==='admin'||(currentUser&&id===currentUser.id)){showToast('Cannot delete this user','⚠️');return;}
+  const u=compUsers.find(x=>x.id===id);
+  showConfirm('Remove User',`Remove "${u?.name}"? Their submissions will be kept.`,'Remove',()=>{
+    compUsers=compUsers.filter(u=>u.id!==id);
+    renderAdminUsers();renderAdminDashboard();showToast('User removed','🗑️');
+  });
+}
+
+// ── JUDGEMENT ──
+function renderAdminJudgement(){
+  const filter=document.getElementById('j-filter')?.value||'all';
+  let filtered=filter==='all'?submissions:submissions.filter(s=>s.status===filter);
+  document.getElementById('j-count').textContent=`${filtered.length} submission${filtered.length!==1?'s':''}`;
+  const sm={AC:'AC',WA:'WA',TLE:'TLE',WAITING:'WAITING'};
+  document.getElementById('admin-j-list').innerHTML=filtered.length===0
+    ?'<div style="padding:20px;text-align:center;color:var(--text3);font-size:12px">No submissions match this filter.</div>'
+    :filtered.map(s=>{
+      const q=getQ(s.qId);
+      return`<div class="j-item">
+        <div class="j-item-header">
+          <div>
+            <span style="font-weight:700;color:var(--text);font-size:13px">${s.user}</span>
+            <span style="color:var(--text3);font-size:11px;margin-left:8px">#${s.qId} · ${q?.title||'?'}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px">
+            <span class="j-status ${s.status}">${s.status}</span>
+            <span style="font-size:11px;color:var(--text3)">${s.ago}</span>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;font-size:11px;color:var(--text2);margin-bottom:4px">
+          <span>Sub ID: <strong>#${s.id}</strong></span>
+          <span>·</span>
+          <span>Lang: <strong>${s.lang}</strong></span>
+          <span>·</span>
+          <span>Score: <strong style="color:${s.score>=60?'#16a34a':'#dc2626'}">${s.score}/100</strong></span>
+        </div>
+        <div class="j-controls">
+          <div style="display:flex;align-items:center;gap:6px;flex:1">
+            <span style="font-size:11px;font-weight:600;color:var(--text2)">Score:</span>
+            <input class="score-input" type="number" min="0" max="100" value="${s.score}"
+              onchange="updateSubScore(${s.id},this.value)" title="Edit score">
+            <span style="font-size:10px;color:var(--text3)">/100</span>
+          </div>
+          <button class="j-btn accept" onclick="judgeSubmission(${s.id},'AC')">✓ Accept</button>
+          <button class="j-btn reject" onclick="judgeSubmission(${s.id},'WA')">✗ Wrong</button>
+          <button class="j-btn" onclick="judgeSubmission(${s.id},'TLE')" style="background:#fef9c3;border-color:#fde047;color:#a16207">⏱ TLE</button>
+          <button class="j-btn" onclick="viewSub(${s.id})" style="background:var(--bg2);border-color:var(--border2);color:var(--text)" title="View submission">👁️ View</button>
+          <button class="j-btn" onclick="deleteSubmission(${s.id})" style="margin-left:auto;color:var(--text3)" title="Delete submission">🗑</button>
+        </div>
+      </div>`;
+    }).join('');
+}
+function viewSub(subId){
+  const s=submissions.find(x=>x.id===subId);if(!s)return;
+  document.getElementById('code-input').value=s.code;
+  if(typeof updateHighlight==='function')updateHighlight();
+  if(typeof updateLineCount==='function')updateLineCount(document.getElementById('code-input'));
+  if(s.circuitStr)document.getElementById('canvases-wrapper').innerHTML=s.circuitStr;
+  else document.getElementById('canvases-wrapper').innerHTML='<div style="padding:40px;text-align:center;color:var(--text3)">No visual circuit data for this legacy submission.</div>';
+  wires=[];
+  activeQId=s.qId;
+  if(typeof loadQuestion==='function')loadQuestion(activeQId);
+  closeAdmin();
+  if(document.getElementById('btn-schematic'))setMode(document.getElementById('btn-schematic'),'schematic');
+  
+  // ensure the CODE tab is active to display the written code
+  const tabCode=document.getElementById('tab-code');
+  if(tabCode && typeof switchCodeTab==='function') switchCodeTab(tabCode, 'code');
+  
+  showToast(`Viewing Submission #${s.id} (${s.user})`,'👁️');
+  let banner=document.getElementById('viewing-banner');
+  if(!banner){
+    banner=document.createElement('div');
+    banner.id='viewing-banner';
+    banner.style.cssText='position:fixed;top:10px;left:50%;transform:translateX(-50%);background:#e8253a;color:white;padding:8px 16px;border-radius:20px;z-index:9999;font-weight:700;font-size:12px;display:flex;align-items:center;gap:12px;box-shadow:0 4px 12px rgba(232,37,58,0.4);';
+    document.body.appendChild(banner);
+  }
+  banner.innerHTML=`<span>👁️ Viewing Mode: ${s.user}'s Submission</span> <button onclick="exitViewMode()" style="background:white;color:#e8253a;border:none;border-radius:12px;padding:2px 8px;font-size:10px;font-weight:700;cursor:pointer">Exit</button>`;
+  banner.style.display='flex';
+}
+function exitViewMode(){
+  const banner=document.getElementById('viewing-banner');if(banner)banner.style.display='none';
+  if(typeof clearCanvas==='function')clearCanvas();
+  document.getElementById('code-input').value='';
+  if(typeof updateHighlight==='function')updateHighlight();
+  if(typeof updateLineCount==='function')updateLineCount(document.getElementById('code-input'));
+  showToast('Exited View Mode','🚪');
+}
+function judgeSubmission(subId,status){
+  const s=submissions.find(x=>x.id===subId);if(!s)return;
+  const oldStatus=s.status;s.status=status;
+  if(status==='AC'&&oldStatus!=='AC'&&s.score===0)s.score=80;
+  if(status!=='AC')s.score=status==='WA'?Math.min(s.score,59):Math.min(s.score,59);
+  s.ago=s.ago; // keep
+  renderAdminJudgement();
+  renderSubmissionsPanel();
+  renderLeaderboard();
+  renderAdminDashboard();
+  showToast(`Submission #${subId} → ${status}`,'⚖️');
+}
+function updateSubScore(subId,score){
+  const s=submissions.find(x=>x.id===subId);if(!s)return;
+  s.score=Math.min(100,Math.max(0,parseInt(score)||0));
+  renderSubmissionsPanel();
+  renderLeaderboard();
+  renderAdminDashboard();
+}
+function deleteSubmission(subId){
+  showConfirm('Delete Submission',`Permanently delete submission #${subId}?`,'Delete',()=>{
+    submissions=submissions.filter(s=>s.id!==subId);
+    renderAdminJudgement();renderAdminDashboard();renderSubmissionsPanel();renderLeaderboard();
+    showToast('Submission deleted','🗑️');
+  });
+}
+
+// ── ADMIN GLOBAL LEADERBOARD ──
+function renderAdminGlobalLeaderboard(){
+  const lb=computeGlobalLeaderboard();
+  const rkIcon={0:'🥇',1:'🥈',2:'🥉'};
+  if(!lb.length){document.getElementById('admin-lb-list').innerHTML='<div style="padding:20px;text-align:center;color:var(--text3);font-size:12px">No accepted solutions yet.</div>';return;}
+  document.getElementById('admin-lb-list').innerHTML=`
+    <table class="user-table" style="width:100%">
+      <thead><tr><th>#</th><th>Participant</th><th>Solved</th><th>Total Score</th><th>Last Submission</th></tr></thead>
+      <tbody>${lb.map((e,i)=>`
+        <tr>
+          <td style="font-size:16px">${i<3?rkIcon[i]:i+1}</td>
+          <td class="name-cell">${e.name}</td>
+          <td>${e.solvedCount}/${questions.length}</td>
+          <td style="font-weight:700;color:#16a34a;font-size:14px">${e.totalScore}pts</td>
+          <td style="font-size:11px;color:var(--text3);font-family:'DM Mono',monospace">${e.lastTime?new Date(e.lastTime).toLocaleString():'—'}</td>
+        </tr>`).join('')}
+      </tbody>
+    </table>`;
+}
+
+// ═══════════════════════════════════════════════════════
+// TOAST
+// ═══════════════════════════════════════════════════════
+let toastTimer;
+function showToast(msg,icon='✓'){
+  document.getElementById('toast-msg').textContent=msg;
+  document.getElementById('toast-icon').textContent=icon;
+  const t=document.getElementById('toast');t.classList.add('show');
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2500);
+}
+
+// ═══════════════════════════════════════════════════════
+// BOOT
+// ═══════════════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded',()=>{
+  const input=document.getElementById('code-input');
+  if(input){updateHighlight();updateLineCount(input);}
+  const li=document.getElementById('login-id');
+  if(li){li.addEventListener('focus',()=>li.style.borderColor='var(--pink)');li.addEventListener('blur',()=>li.style.borderColor='var(--border)');}
+});
+window.onload=init;
+</script>
+</body>
+</html>
